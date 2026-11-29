@@ -1,5 +1,5 @@
 import express from "express";
-import { createContact, getAllContacts, updateContact, deleteContact } from "./lib/contacts";
+import { createContact, getAllContacts, getAllRelations, updateContact, deleteContact } from "./lib/contacts";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -13,6 +13,16 @@ app.get("/contacts", async (req, res) => {
   } catch (error) {
     console.error("Ошибка при создании контакта:", error); // <-- Added logging
     res.status(500).json({ error: "Ошибка при создании контакта" });
+  }
+});
+
+app.get("/relations", async (req, res) => {
+  try {
+    const relations = await getAllRelations();
+    res.status(200).json(relations);
+  } catch (error) {
+    console.error("Ошибка при загрузке связей:", error);
+    res.status(500).json({ error: "Ошибка при загрузке связей" });
   }
 });
 

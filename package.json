@@ -27,5 +27,8 @@
   "devDependencies": {
     "concurrently": "^10.0.7",
     "prettier": "3.10.1"
+  },
+  "dependencies": {
+    "force-graph": "^1.52.1"
   }
 }
