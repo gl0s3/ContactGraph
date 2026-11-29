@@ -1,4 +1,6 @@
 {
+  "name": "backend",
+  "type": "module",
   "dependencies": {
     "@prisma/orm-family-sql": "^8.0.0-rc.24",
     "@prisma/orm-framework": "^8.0.0-rc.24",
