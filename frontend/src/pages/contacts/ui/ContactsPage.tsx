@@ -31,6 +31,8 @@ export function ContactsPage() {
         onEdit={page.startEditing}
         onDelete={(id) => void page.removeContact(id)}
       />
+      
+      <ContactGraph contacts={page.contacts} />
     </Container>
   );
 }
