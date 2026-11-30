@@ -33,6 +33,8 @@ export async function updateContact(
 }
 
 export async function deleteContact(id: number) {
+  await db.orm.Relation.where({ id1: id }).delete();
+  await db.orm.Relation.where({ id2: id }).delete();
   return await db.orm.Contact.where({ id }).delete();
 }
 
