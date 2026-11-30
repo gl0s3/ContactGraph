@@ -1,33 +1,41 @@
-import type { Relation, RelationType } from "../model/relation";
+import type { Relation, RelationInput, RelationType } from "../model/relation";
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+async function request(url: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(url, init);
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(typeof body?.error === "string" ? body.error : `HTTP ${response.status}`);
+  }
+
+  return response;
+}
 
 export async function fetchRelations(): Promise<Relation[]> {
-  const response = await fetch("/relations");
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const response = await request("/relations");
   return (await response.json()) as Relation[];
 }
 
-
-export async function createRelation(relation: Relation): Promise<void> {
-  const response = await fetch("/relations", {
+export async function createRelation(relation: RelationInput): Promise<void> {
+  await request("/relations", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: JSON_HEADERS,
     body: JSON.stringify(relation),
   });
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
 }
 
-
 export async function fetchRelationTypes(): Promise<RelationType[]> {
-  const response = await fetch("/relation-types");
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-
+  const response = await request("/relation-types");
   return (await response.json()) as RelationType[];
+}
+
+export async function createRelationType(name: string): Promise<RelationType> {
+  const response = await request("/relation-types", {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ name }),
+  });
+  return (await response.json()) as RelationType;
 }

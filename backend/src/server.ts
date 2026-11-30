@@ -2,6 +2,7 @@ import express from "express";
 
 import {
   createContact,
+  createRelation,
   getAllContacts,
   getAllRelations,
   updateContact,
@@ -115,6 +116,43 @@ app.get("/relations", async (req, res) => {
     res.status(500).json({
       error: "Ошибка при загрузке связей",
     });
+  }
+});
+
+const SQLITE_CONSTRAINT_FOREIGNKEY = 787;
+const SQLITE_CONSTRAINT_PRIMARYKEY = 1555;
+
+app.post("/relations", async (req, res) => {
+  const { id1, id2, typeId } = req.body ?? {};
+
+  if (![id1, id2, typeId].every((id) => Number.isSafeInteger(id) && id > 0)) {
+    return res.status(400).json({
+      error: "Поля id1, id2 и typeId должны быть положительными целыми числами",
+    });
+  }
+
+  if (id1 === id2) {
+    return res.status(400).json({ error: "Выберите два разных контакта" });
+  }
+
+  try {
+    const relation = await createRelation({ id1, id2, typeId });
+    res.status(201).json(relation);
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    const code =
+      cause instanceof Error && "errcode" in cause ? cause.errcode : undefined;
+
+    if (code === SQLITE_CONSTRAINT_FOREIGNKEY) {
+      return res.status(404).json({ error: "Контакт или тип связи не найден" });
+    }
+
+    if (code === SQLITE_CONSTRAINT_PRIMARYKEY) {
+      return res.status(409).json({ error: "Такая связь уже существует" });
+    }
+
+    console.error("Ошибка при создании связи:", error);
+    res.status(500).json({ error: "Ошибка при создании связи" });
   }
 });
 

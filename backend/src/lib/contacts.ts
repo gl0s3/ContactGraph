@@ -37,5 +37,13 @@ export async function deleteContact(id: number) {
 }
 
 export async function getAllRelations() {
-  return await db.orm.Relation.all();
+  return await db.orm.Relation.include("type").all();
+}
+
+export async function createRelation(data: {
+  id1: number;
+  id2: number;
+  typeId: number;
+}) {
+  return await db.orm.Relation.create(data);
 }

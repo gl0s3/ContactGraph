@@ -10,8 +10,9 @@ interface ContactGraphProps {
 }
 
 const HEIGHT = 500;
+const CURVATURE_STEP = 0.45;
 
-export function ContactGraph({ contacts, relationsVersion, }: ContactGraphProps) {
+export function ContactGraph({ contacts, relationsVersion }: ContactGraphProps) {
   const [relations, setRelations] = useState<Relation[]>([]);
   const [width, setWidth] = useState(600);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -48,16 +49,31 @@ export function ContactGraph({ contacts, relationsVersion, }: ContactGraphProps)
 
     const ids = new Set(nodes.map((node) => node.id));
 
-    const links = relations
-      .filter((r) => 
-        ids.has(Number(r.id1)) &&
-        ids.has(Number(r.id2))
-      )
-      .map((r) => ({
-        source: Number(r.id1),
-        target: Number(r.id2),
-        typeId: r.typeId,
-      }));
+    const relationsByPair = new Map<string, Relation[]>();
+    for (const relation of relations) {
+      const { id1, id2 } = relation;
+      if (!ids.has(id1) || !ids.has(id2)) continue;
+
+      const key = `${Math.min(id1, id2)}:${Math.max(id1, id2)}`;
+      const pair = relationsByPair.get(key);
+      if (pair) pair.push(relation);
+      else relationsByPair.set(key, [relation]);
+    }
+
+    const links = Array.from(relationsByPair.values()).flatMap((pair) =>
+      pair.map(({ id1, id2, type }, index) => {
+        const direction = id1 <= id2 ? 1 : -1;
+        const offset = index - (pair.length - 1) / 2;
+        const curvature = pair.length === 1 ? 0.2 : offset * CURVATURE_STEP * direction;
+
+        return {
+          source: id1,
+          target: id2,
+          label: type?.name ?? "",
+          curvature,
+        };
+      }),
+    );
 
     return { nodes, links };
   }, [contacts, relations]);
@@ -96,10 +112,51 @@ export function ContactGraph({ contacts, relationsVersion, }: ContactGraphProps)
               ctx.fillText(label, x, y + 7);
             }}
             linkColor={() => "#adb5bd"}
+            linkCurvature={(link) => link.curvature}
+            linkCanvasObjectMode={() => "after"}
+            linkCanvasObject={({ source, target, label, curvature }, ctx, globalScale) => {
+              if (!label || typeof source !== "object" || typeof target !== "object") return;
+
+              const { x: startX, y: startY } = source;
+              const { x: endX, y: endY } = target;
+              if (
+                startX === undefined ||
+                startY === undefined ||
+                endX === undefined ||
+                endY === undefined
+              )
+                return;
+
+              const dx = endX - startX;
+              const dy = endY - startY;
+              const distance = Math.hypot(dx, dy);
+              if (distance === 0) return;
+
+              const side = Math.sign(curvature) || (dx < 0 ? -1 : 1);
+              const labelGap = 14 / globalScale;
+              // В середине квадратичной кривой учитывается половина смещения контрольной точки.
+              const offset = curvature / 2 + (side * labelGap) / distance;
+              const x = (startX + endX) / 2 + dy * offset;
+              const y = (startY + endY) / 2 - dx * offset;
+              const angle = Math.atan2(dy, dx);
+
+              ctx.save();
+              ctx.translate(x, y);
+              ctx.rotate(dx < 0 ? angle + Math.PI : angle);
+              ctx.font = `${11 / globalScale}px system-ui, sans-serif`;
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.lineJoin = "round";
+              ctx.strokeStyle = "#fff";
+              ctx.lineWidth = 3 / globalScale;
+              ctx.strokeText(label, 0, 0);
+              ctx.fillStyle = "#495057";
+              ctx.fillText(label, 0, 0);
+              ctx.restore();
+            }}
             cooldownTicks={100}
             linkDirectionalArrowLength={5}
             linkDirectionalArrowRelPos={0.8}
-            linkCurvature={0.2}
           />
         )}
       </div>
