@@ -1,6 +1,7 @@
 import express from "express";
 
 import {
+  createBidirectionalRelation,
   createContact,
   createRelation,
   getAllContacts,
@@ -123,7 +124,7 @@ const SQLITE_CONSTRAINT_FOREIGNKEY = 787;
 const SQLITE_CONSTRAINT_PRIMARYKEY = 1555;
 
 app.post("/relations", async (req, res) => {
-  const { id1, id2, typeId } = req.body ?? {};
+  const { id1, id2, typeId, bidirectional = false } = req.body ?? {};
 
   if (![id1, id2, typeId].every((id) => Number.isSafeInteger(id) && id > 0)) {
     return res.status(400).json({
@@ -135,8 +136,21 @@ app.post("/relations", async (req, res) => {
     return res.status(400).json({ error: "Выберите два разных контакта" });
   }
 
+  if (typeof bidirectional !== "boolean") {
+    return res.status(400).json({ error: "Поле bidirectional должно быть логическим значением" });
+  }
+
   try {
-    const relation = await createRelation({ id1, id2, typeId });
+    const data = { id1, id2, typeId };
+    if (bidirectional) {
+      const relations = await createBidirectionalRelation(data);
+      if (relations.length === 0) {
+        return res.status(409).json({ error: "Такая связь уже существует в обе стороны" });
+      }
+      return res.status(201).json(relations);
+    }
+
+    const relation = await createRelation(data);
     res.status(201).json(relation);
   } catch (error) {
     const cause = error instanceof Error ? error.cause : undefined;

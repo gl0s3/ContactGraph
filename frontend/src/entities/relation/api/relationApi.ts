@@ -18,7 +18,9 @@ export async function fetchRelations(): Promise<Relation[]> {
   return (await response.json()) as Relation[];
 }
 
-export async function createRelation(relation: RelationInput): Promise<void> {
+export async function createRelation(
+  relation: RelationInput & { bidirectional?: boolean },
+): Promise<void> {
   await request("/relations", {
     method: "POST",
     headers: JSON_HEADERS,

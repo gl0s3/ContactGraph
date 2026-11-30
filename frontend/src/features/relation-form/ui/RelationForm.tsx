@@ -4,6 +4,7 @@ import {
   Group,
   Modal,
   Paper,
+  Radio,
   Select,
   SimpleGrid,
   Text,
@@ -27,6 +28,7 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
   const [id1, setId1] = useState<string | null>(null);
   const [id2, setId2] = useState<string | null>(null);
   const [typeId, setTypeId] = useState<string | null>(null);
+  const [direction, setDirection] = useState<"one-way" | "two-way">("one-way");
   const [relationTypes, setRelationTypes] = useState<RelationType[]>([]);
   const [loadingTypes, setLoadingTypes] = useState(true);
   const [loadTypesError, setLoadTypesError] = useState("");
@@ -104,6 +106,7 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
         id1: Number(id1),
         id2: Number(id2),
         typeId: Number(typeId),
+        bidirectional: direction === "two-way",
       });
 
       onCreated();
@@ -111,6 +114,7 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
       setId1(null);
       setId2(null);
       setTypeId(null);
+      setDirection("one-way");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Не удалось сохранить связь");
     } finally {
@@ -166,6 +170,18 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
             required
             disabled={loadingTypes || saving}
           />
+
+          <Radio.Group
+            label="Направление связи"
+            value={direction}
+            onChange={setDirection}
+            disabled={saving}
+          >
+            <Group gap="sm" mt="xs">
+              <Radio value="one-way" label="От первого ко второму" />
+              <Radio value="two-way" label="В обе стороны" />
+            </Group>
+          </Radio.Group>
         </SimpleGrid>
 
         {error && (
