@@ -1,0 +1,1 @@
+export { RelationForm } from "./ui/RelationForm";

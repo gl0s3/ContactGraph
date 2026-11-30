@@ -1,2 +1,2 @@
-export type { Relation } from "./model/relation";
-export { fetchRelations } from "./api/relationApi";
+export type { Relation, RelationType } from "./model/relation";
+export { fetchRelations, createRelation, fetchRelationTypes } from "./api/relationApi";

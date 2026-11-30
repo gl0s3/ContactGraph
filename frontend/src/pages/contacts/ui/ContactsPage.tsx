@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { Container, Text, Title } from "@mantine/core";
 import { ContactForm } from "@/features/contact-form";
 import { ContactList } from "@/widgets/contact-list";
 import { ContactGraph } from "@/widgets/contact-graph";
 import { useContactsPage } from "../model/useContactsPage";
+import { RelationForm } from "@/features/relation-form";
 
 export function ContactsPage() {
   const page = useContactsPage();
+  const [relationsVersion, setRelationsVersion] = useState(0);
 
   return (
     <Container size="md" py="xl">
@@ -23,6 +26,11 @@ export function ContactsPage() {
         onCancel={page.cancelEditing}
       />
 
+      <RelationForm
+        contacts={page.contacts}
+        onCreated={() => setRelationsVersion((v) => v + 1)}
+      />
+
       <ContactList
         contacts={page.contacts}
         loading={page.loading}
@@ -32,7 +40,10 @@ export function ContactsPage() {
         onDelete={(id) => void page.removeContact(id)}
       />
       
-      <ContactGraph contacts={page.contacts} />
+      <ContactGraph
+        contacts={page.contacts}
+        relationsVersion={relationsVersion}
+      />
     </Container>
   );
 }
