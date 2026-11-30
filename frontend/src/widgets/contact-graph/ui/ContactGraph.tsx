@@ -6,21 +6,30 @@ import { fetchRelations, type Relation } from "@/entities/relation";
 
 interface ContactGraphProps {
   contacts: Contact[];
+  relationsVersion: number;
 }
 
 const HEIGHT = 500;
 
-export function ContactGraph({ contacts }: ContactGraphProps) {
+export function ContactGraph({ contacts, relationsVersion, }: ContactGraphProps) {
   const [relations, setRelations] = useState<Relation[]>([]);
   const [width, setWidth] = useState(600);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Связи перезагружаем каждый раз, когда меняется список контактов
   useEffect(() => {
+    let cancelled = false;
+
     fetchRelations()
-      .then(setRelations)
+      .then((data) => {
+        if (!cancelled) setRelations(data);
+      })
       .catch((err) => console.error("Ошибка загрузки связей:", err));
-  }, [contacts]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [contacts, relationsVersion]);
 
   // Граф должен занимать всю ширину блока
   useEffect(() => {
@@ -31,16 +40,27 @@ export function ContactGraph({ contacts }: ContactGraphProps) {
     return () => observer.disconnect();
   }, []);
 
-  const graphData = useMemo(
-    () => ({
-      nodes: contacts.map((c) => ({
-        id: c.id,
-        label: `${c.name} ${c.lastName ?? ""}`.trim(),
-      })),
-      links: relations.map((r) => ({ source: r.id1, target: r.id2 })),
-    }),
-    [contacts, relations],
-  );
+  const graphData = useMemo(() => {
+    const nodes = contacts.map((c) => ({
+      id: Number(c.id),
+      label: `${c.name} ${c.lastName ?? ""}`.trim(),
+    }));
+
+    const ids = new Set(nodes.map((node) => node.id));
+
+    const links = relations
+      .filter((r) => 
+        ids.has(Number(r.id1)) &&
+        ids.has(Number(r.id2))
+      )
+      .map((r) => ({
+        source: Number(r.id1),
+        target: Number(r.id2),
+        typeId: r.typeId,
+      }));
+
+    return { nodes, links };
+  }, [contacts, relations]);
 
   return (
     <Paper withBorder shadow="xs" radius="md" p="lg" mt="lg">
@@ -77,6 +97,9 @@ export function ContactGraph({ contacts }: ContactGraphProps) {
             }}
             linkColor={() => "#adb5bd"}
             cooldownTicks={100}
+            linkDirectionalArrowLength={5}
+            linkDirectionalArrowRelPos={0.8}
+            linkCurvature={0.2}
           />
         )}
       </div>

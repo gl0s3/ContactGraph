@@ -3,3 +3,8 @@ export interface Relation {
   id2: number;
   typeId: number;
 }
+
+export interface RelationType {
+  id: number;
+  name: string;
+}
