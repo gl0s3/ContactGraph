@@ -5,7 +5,7 @@ import { ContactsPage } from "@/pages/contacts";
 
 export default function App() {
   return (
-    <MantineProvider>
+    <MantineProvider defaultColorScheme="auto">
       <ContactsPage />
     </MantineProvider>
   );

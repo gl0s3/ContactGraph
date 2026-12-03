@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ForceGraph2D from "react-force-graph-2d";
-import { Paper, Text, Title } from "@mantine/core";
+import { Paper, Text, Title, useComputedColorScheme, useMantineTheme } from "@mantine/core";
 import type { Contact } from "@/entities/contact";
 import { fetchRelations, type Relation } from "@/entities/relation";
 
@@ -16,6 +16,11 @@ export function ContactGraph({ contacts, relationsVersion }: ContactGraphProps) 
   const [relations, setRelations] = useState<Relation[]>([]);
   const [width, setWidth] = useState(600);
   const containerRef = useRef<HTMLDivElement>(null);
+  const isDark = useComputedColorScheme("light") === "dark";
+  const theme = useMantineTheme();
+  const backgroundColor = isDark ? theme.colors.dark[7] : theme.white;
+  const textColor = isDark ? theme.colors.gray[2] : theme.colors.gray[9];
+  const linkColor = isDark ? theme.colors.gray[5] : theme.colors.gray[6];
 
   // Связи перезагружаем каждый раз, когда меняется список контактов
   useEffect(() => {
@@ -92,6 +97,7 @@ export function ContactGraph({ contacts, relationsVersion }: ContactGraphProps) 
             graphData={graphData}
             width={width}
             height={HEIGHT}
+            backgroundColor={backgroundColor}
             nodeCanvasObject={(node, ctx, globalScale) => {
               const x = node.x ?? 0;
               const y = node.y ?? 0;
@@ -108,10 +114,10 @@ export function ContactGraph({ contacts, relationsVersion }: ContactGraphProps) 
               ctx.font = `${fontSize}px Sans-Serif`;
               ctx.textAlign = "center";
               ctx.textBaseline = "top";
-              ctx.fillStyle = "#222";
+              ctx.fillStyle = textColor;
               ctx.fillText(label, x, y + 7);
             }}
-            linkColor={() => "#adb5bd"}
+            linkColor={() => linkColor}
             linkCurvature={(link) => link.curvature}
             linkCanvasObjectMode={() => "after"}
             linkCanvasObject={({ source, target, label, curvature }, ctx, globalScale) => {
@@ -147,10 +153,10 @@ export function ContactGraph({ contacts, relationsVersion }: ContactGraphProps) 
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
               ctx.lineJoin = "round";
-              ctx.strokeStyle = "#fff";
+              ctx.strokeStyle = backgroundColor;
               ctx.lineWidth = 3 / globalScale;
               ctx.strokeText(label, 0, 0);
-              ctx.fillStyle = "#495057";
+              ctx.fillStyle = textColor;
               ctx.fillText(label, 0, 0);
               ctx.restore();
             }}

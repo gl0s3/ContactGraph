@@ -20,22 +20,29 @@ export function useContactsPage() {
   const [formValues, setFormValues] = useState<ContactFormValues>(emptyContactFormValues);
   const [formKey, setFormKey] = useState(0);
 
-  const loadContacts = useCallback(async () => {
-    setLoading(true);
-    try {
-      setContacts(await fetchContacts());
-      setError("");
-    } catch (err) {
-      console.error("Ошибка загрузки:", err);
-      setError("Не удалось загрузить контакты");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const requestContacts = useCallback(
+    () =>
+      fetchContacts()
+        .then((data) => {
+          setContacts(data);
+          setError("");
+        })
+        .catch((err) => {
+          console.error("Ошибка загрузки:", err);
+          setError("Не удалось загрузить контакты");
+        })
+        .finally(() => setLoading(false)),
+    [],
+  );
 
   useEffect(() => {
-    void loadContacts();
-  }, [loadContacts]);
+    void requestContacts();
+  }, [requestContacts]);
+
+  const loadContacts = useCallback(() => {
+    setLoading(true);
+    return requestContacts();
+  }, [requestContacts]);
 
   const resetForm = useCallback(() => {
     setEditingId(null);
