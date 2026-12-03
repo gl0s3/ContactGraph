@@ -1,45 +1,29 @@
+import { api } from "@/shared/api";
 import type { Contact, ContactFormValues } from "../model/contact";
 
-const JSON_HEADERS = { "Content-Type": "application/json" };
-
-async function request(url: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(url, init);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response;
-}
-
+// The current contacts API accepts only scalar fields from the existing Contact schema.
 function toPayload(values: ContactFormValues) {
   return {
     name: values.name.trim(),
     lastName: values.lastName.trim(),
-    address: values.address.trim(),
     notes: values.notes.trim(),
   };
 }
 
 export async function fetchContacts(): Promise<Contact[]> {
-  const response = await request("/contacts");
-  const data: unknown = await response.json();
+  const { data } = await api.get<Contact[]>("/contacts");
   if (!Array.isArray(data)) throw new Error("Сервер вернул неверный формат данных");
-  return data as Contact[];
+  return data;
 }
 
 export async function createContact(values: ContactFormValues): Promise<void> {
-  await request("/contacts", {
-    method: "POST",
-    headers: JSON_HEADERS,
-    body: JSON.stringify(toPayload(values)),
-  });
+  await api.post("/contacts", toPayload(values));
 }
 
 export async function updateContact(id: number, values: ContactFormValues): Promise<void> {
-  await request(`/contacts/${id}`, {
-    method: "PUT",
-    headers: JSON_HEADERS,
-    body: JSON.stringify(toPayload(values)),
-  });
+  await api.put(`/contacts/${id}`, toPayload(values));
 }
 
 export async function deleteContact(id: number): Promise<void> {
-  await request(`/contacts/${id}`, { method: "DELETE" });
+  await api.delete(`/contacts/${id}`);
 }
