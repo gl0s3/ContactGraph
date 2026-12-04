@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Container, Text, Title, Group } from "@mantine/core";
+import { Anchor, Container, Text, Title, Group } from "@mantine/core";
 import { ContactForm } from "@/features/contact-form";
 import { ContactList } from "@/widgets/contact-list";
 import { ContactGraph } from "@/widgets/contact-graph";
@@ -15,7 +15,10 @@ export function ContactsPage() {
     <Container size="md" py="xl">
       <Group justify="space-between">
         <Title order={1}>ContactGraph</Title>
-        <ThemeSwitcher />
+        <Group>
+          <Anchor href="/auth">Войти</Anchor>
+          <ThemeSwitcher />
+        </Group>
       </Group>
       <Text c="dimmed" mb="xl">
         Управление контактами
@@ -30,10 +33,7 @@ export function ContactsPage() {
         onCancel={page.cancelEditing}
       />
 
-      <RelationForm
-        contacts={page.contacts}
-        onCreated={() => setRelationsVersion((v) => v + 1)}
-      />
+      <RelationForm contacts={page.contacts} onCreated={() => setRelationsVersion((v) => v + 1)} />
 
       <ContactList
         contacts={page.contacts}
@@ -44,10 +44,7 @@ export function ContactsPage() {
         onDelete={(id) => void page.removeContact(id)}
       />
 
-      <ContactGraph
-        contacts={page.contacts}
-        relationsVersion={relationsVersion}
-      />
+      <ContactGraph contacts={page.contacts} relationsVersion={relationsVersion} />
     </Container>
   );
 }
