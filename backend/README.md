@@ -1,7 +1,7 @@
 # Backend README
 ## Database specification
 ### Image scheme
-![db_scheme](./db_scheme.png)
+![db_scheme](./db_schema.png)
 
 ### Text scheme
 The database supports:
