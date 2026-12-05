@@ -1,15 +1,19 @@
 // use prisma-8
 model User {
-  id           Int       @id @default(autoincrement())
-  name         String
-  email        String    @unique
-  passwordHash String    @map("password_hash")
-  avatarUrl    String?   @map("avatar_url")
+  id                 Int                 @id @default(autoincrement())
+  name               String
+  email              String              @unique
+  passwordHash       String              @map("password_hash")
+  avatarUrl          String?             @map("avatar_url")
 
-  contacts     Contact[]
+  contacts           Contact[]
+  categoryTypes      CategoryType[]
+  contactMethodTypes ContactMethodType[]
+  importantDateTypes ImportantDateType[]
+  relationTypes      RelationType[]
 
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @onCreate(now()) @onUpdate(now())
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @onCreate(now()) @onUpdate(now())
 
   @@map("users")
 }
@@ -23,17 +27,16 @@ model Contact {
   secondName     String?         @map("second_name")
   lastName       String?         @map("last_name")
 
-  categoryTypeId Int?
   address        String?
   notes          String?
 
   contactMethods ContactMethod[]
   importantDate  ImportantDate[]
+  categories     Category[]
 
-  user           User            @relation(fields: [userId], references: [id])
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   relation1      Relation[]      @relation("Contact1")
   relation2      Relation[]      @relation("Contact2")
-  category       CategoryType?   @relation(fields: [categoryTypeId], references: [id])
 
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @onCreate(now()) @onUpdate(now())
@@ -43,20 +46,47 @@ model Contact {
 }
 
 model CategoryType {
-  id       Int       @id @default(autoincrement())
-  name     String    @unique
+  id         Int        @id @default(autoincrement())
+  name       String
+  color      String     @default("#228be6")
+  isDefault  Int        @default(0) @map("is_default")
 
-  contacts Contact[]
+  userId     Int        @map("user_id")
 
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categories Category[]
+
+  @@unique([userId, name])
+  @@index([userId])
   @@map("category_types")
+}
+
+model Category {
+  id         Int          @id @default(autoincrement())
+
+  categoryId Int          @map("category_id")
+  contactId  Int          @map("contact_id")
+
+  contact    Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  category   CategoryType @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, contactId])
+  @@index([contactId])
+  @@map("categories")
 }
 
 model ContactMethodType {
   id            Int             @id @default(autoincrement())
-  name          String          @unique
+  name          String
+  isDefault     Int             @default(0) @map("is_default")
 
+  userId        Int             @map("user_id")
+
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   contactMethod ContactMethod[]
 
+  @@index([userId])
+  @@unique([userId, name])
   @@map("contact_method_types")
 }
 
@@ -66,8 +96,8 @@ model ContactMethod {
   typeId    Int               @map("type_id")
   value     String
 
-  contact   Contact           @relation(fields: [contactId], references: [id])
-  type      ContactMethodType @relation(fields: [typeId], references: [id])
+  contact   Contact           @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  type      ContactMethodType @relation(fields: [typeId], references: [id], onDelete: Cascade)
 
   @@index([contactId])
   @@index([typeId])
@@ -75,11 +105,17 @@ model ContactMethod {
 }
 
 model ImportantDateType {
-  id   Int             @id @default(autoincrement())
-  name String          @unique
+  id        Int             @id @default(autoincrement())
+  name      String
+  isDefault Int             @default(0) @map("is_default")
 
-  date ImportantDate[]
+  userId    Int             @map("user_id")
 
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      ImportantDate[]
+
+  @@index([userId])
+  @@unique([userId, name])
   @@map("important_date_types")
 }
 
@@ -90,19 +126,26 @@ model ImportantDate {
   value     DateTime
   notes     String?
 
-  contact   Contact           @relation(fields: [contactId], references: [id])
-  type      ImportantDateType @relation(fields: [typeId], references: [id])
+  contact   Contact           @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  type      ImportantDateType @relation(fields: [typeId], references: [id], onDelete: Cascade)
 
   @@index([contactId])
+  @@index([typeId])
   @@map("important_dates")
 }
 
 model RelationType {
   id        Int        @id @default(autoincrement())
-  name      String     @unique
+  name      String
+  isDefault Int        @default(0) @map("is_default")
 
+  userId    Int        @map("user_id")
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   relations Relation[]
 
+  @@index([userId])
+  @@unique([userId, name])
   @@map("relation_types")
 }
 
@@ -111,14 +154,15 @@ model Relation {
   id2       Int
   typeId    Int          @map("type_id")
 
-  contact2  Contact      @relation("Contact1", fields: [id1], references: [id])
-  contact1  Contact      @relation("Contact2", fields: [id2], references: [id])
-  type      RelationType @relation(fields: [typeId], references: [id])
+  contact2  Contact      @relation("Contact1", fields: [id1], references: [id], onDelete: Cascade)
+  contact1  Contact      @relation("Contact2", fields: [id2], references: [id], onDelete: Cascade)
+  type      RelationType @relation(fields: [typeId], references: [id], onDelete: Cascade)
 
   createdAt DateTime     @default(now()) @map("created_at")
   updatedAt DateTime     @onCreate(now()) @onUpdate(now())
 
   @@id([id1, id2, typeId])
+  @@index([typeId])
   @@index([id1])
   @@index([id2])
   @@map("relations")
