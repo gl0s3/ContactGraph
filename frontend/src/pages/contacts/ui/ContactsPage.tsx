@@ -68,17 +68,13 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
         categories={categories}
         isEditing={page.editingId !== null}
         saving={page.saving}
-        onSubmit={(values) =>
-          void page.saveContact({
-            ...values,
-            categoryIds:
-              categoryStatus === "ready"
-                ? values.categoryIds.filter((id) =>
-                    categories.some((category) => String(category.id) === id),
-                  )
-                : values.categoryIds,
-          })
+        categoriesReady={categoryStatus === "ready"}
+        onCategoryCreated={(category) =>
+          setCategories((current) =>
+            current.some(({ id }) => id === category.id) ? current : [...current, category],
+          )
         }
+        onSubmit={page.saveContact}
         onCancel={page.cancelEditing}
       />
 

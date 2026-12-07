@@ -1,4 +1,4 @@
-import { or } from "@prisma/orm-sqlite/orm-client";
+import { and, or } from "@prisma/orm-sqlite/orm-client";
 import { db } from "../../prisma/db";
 import { EMAIL_TYPE, PHONE_TYPE } from "./types";
 
@@ -35,7 +35,10 @@ async function saveContactMethod(
   value: string | null | undefined,
 ) {
   if (value === undefined) return;
-  let type = await tx.orm.ContactMethodType.where({ userId, name }).first();
+  const types = (await tx.orm.ContactMethodType.where({ userId }).all()).filter(
+    (type) => type.name.toLowerCase() === name.toLowerCase(),
+  );
+  let type = types.find((candidate) => candidate.name === name) ?? types[0];
 
   if (!type && value) {
     type = await tx.orm.ContactMethodType.create({ userId, name, isDefault: 1 });
@@ -45,7 +48,10 @@ async function saveContactMethod(
     return;
   }
 
-  const methods = tx.orm.ContactMethod.where({ contactId, typeId: type.id });
+  const typeIds = types.length ? types.map((candidate) => candidate.id) : [type.id];
+  const methods = tx.orm.ContactMethod.where((method) =>
+    and(method.contactId.eq(contactId), method.typeId.in(typeIds)),
+  );
   if (!value) {
     await methods.deleteAndCount();
     return;
@@ -102,11 +108,19 @@ export async function createContact(userId: number, data: ContactData) {
 }
 
 export async function getAllContacts(userId: number) {
-  return await db.orm.Contact.where({ userId })
+  const contacts = await db.orm.Contact.where({ userId })
     .include("categories", (categories) => categories.include("category"))
     .include("contactMethods", (methods) => methods.include("type"))
     .orderBy((contact) => contact.name.asc())
     .all();
+  return contacts.map((contact) => ({
+    ...contact,
+    phone:
+      contact.contactMethods
+        .toSorted((first, second) => first.id - second.id)
+        .find((method) => method.type.name.toLowerCase() === PHONE_TYPE.toLowerCase())?.value ?? "",
+    categoryIds: contact.categories.map(({ categoryId }) => categoryId),
+  }));
 }
 
 export async function updateContact(id: number, userId: number, data: ContactUpdateData) {

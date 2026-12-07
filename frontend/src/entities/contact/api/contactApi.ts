@@ -11,8 +11,8 @@ function readContact({ contactMethods, categories, ...contact }: ContactResponse
   const methods = [...contactMethods].sort((first, second) => first.id - second.id);
   return {
     ...contact,
-    phone: methods.find(({ type }) => type.name === "Phone")?.value,
-    email: methods.find(({ type }) => type.name === "Email")?.value,
+    phone: methods.find(({ type }) => type.name.toLowerCase() === "phone")?.value,
+    email: methods.find(({ type }) => type.name.toLowerCase() === "email")?.value,
     categories: categories.map(({ category }) => category),
   };
 }

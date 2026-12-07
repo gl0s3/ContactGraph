@@ -3,6 +3,11 @@ import { db } from "../../prisma/db";
 export const PHONE_TYPE = "Phone";
 export const EMAIL_TYPE = "Email";
 
+function isStandardContactMethod(name: string) {
+  const key = name.toLowerCase();
+  return key === PHONE_TYPE.toLowerCase() || key === EMAIL_TYPE.toLowerCase();
+}
+
 export class DictionaryError extends Error {
   constructor(
     public readonly statusCode: number,
@@ -130,10 +135,7 @@ export async function updateContactMethodType(id: number, userId: number, data: 
     return null;
   }
 
-  if (
-    (item.isDefault || item.name === PHONE_TYPE || item.name === EMAIL_TYPE) &&
-    data.name !== item.name
-  ) {
+  if ((item.isDefault || isStandardContactMethod(item.name)) && data.name !== item.name) {
     throw new DictionaryError(409, "Стандартный тип контактных данных нельзя переименовать");
   }
 
@@ -149,7 +151,7 @@ export async function deleteContactMethodType(id: number, userId: number) {
     return null;
   }
 
-  if (item.name === PHONE_TYPE || item.name === EMAIL_TYPE) {
+  if (isStandardContactMethod(item.name)) {
     throw new DictionaryError(409, "Стандартную запись нельзя удалить");
   }
   ensureRemovable(item);

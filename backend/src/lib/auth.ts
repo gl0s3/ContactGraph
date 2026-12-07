@@ -123,6 +123,7 @@ export async function registerUser(body: unknown) {
       { name: "Семья", color: "#e64980", userId, isDefault },
       { name: "Друзья", color: "#228be6", userId, isDefault },
       { name: "Работа", color: "#2f9e44", userId, isDefault },
+      { name: "Учёба", color: "#51cf66", userId, isDefault },
     ]);
     await tx.orm.RelationType.createAll(
       ["Родственник", "Друг", "Коллега"].map((name) => ({ name, userId, isDefault })),
