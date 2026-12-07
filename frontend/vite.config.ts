@@ -1,28 +1,23 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 
-export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
+export default defineConfig(({ mode }) => {
+  const backend = loadEnv(mode, fileURLToPath(new URL("../backend", import.meta.url)), "");
+  const proxy = {
+    "/api": {
+      target: `http://localhost:${backend.PORT || 3000}`,
+      changeOrigin: true,
+      rewrite: (path: string) => path.replace(/^\/api(?=\/|$)/, ""),
     },
-  },
-  server: {
-    proxy: {
-      "/contacts": {
-        target: "http://localhost:3000",
-        changeOrigin: true,
-      },
-      "/relations": {
-        target: "http://localhost:3000",
-        changeOrigin: true,
-      },
-      "/relation-types": {
-        target: "http://localhost:3000",
-        changeOrigin: true,
-      },
+  };
+
+  return {
+    plugins: [react()],
+    resolve: {
+      alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },
-  },
+    server: { proxy },
+    preview: { proxy },
+  };
 });

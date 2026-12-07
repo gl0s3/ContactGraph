@@ -1,2 +1,8 @@
-export type { Category } from "./model/category";
-export { fetchCategories, createCategory, randomCategoryColor } from "./api/categoryApi";
+export {
+  createCategory,
+  deleteCategory,
+  fetchCategories,
+  randomCategoryColor,
+  saveCategory,
+} from "./api/categoryApi";
+export type { CategoryType } from "./model/category";

@@ -156,6 +156,27 @@
     ]
   },
   {
+    "id": "data_migration.reserve-legacy-dictionary-owner",
+    "label": "Keep existing dictionaries under a reserved account",
+    "summary": "Create a non-login owner for imported dictionaries",
+    "operationClass": "data",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "users"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create a non-login owner for imported dictionaries",
+        "sql": "INSERT INTO users (name, email, password_hash, created_at, \"updatedAt\")\n          SELECT 'Импортированные данные', 'legacy-import@contactgraph.invalid', 'disabled',\n                 datetime('now'), datetime('now')\n          WHERE EXISTS (SELECT 1 FROM category_types UNION ALL SELECT 1 FROM contact_method_types\n                        UNION ALL SELECT 1 FROM important_date_types UNION ALL SELECT 1 FROM relation_types)\n          ON CONFLICT(email) DO NOTHING"
+      }
+    ],
+    "postcheck": []
+  },
+  {
     "id": "recreateTable.category_types",
     "label": "Recreate table category_types",
     "summary": "Recreates table category_types to apply schema changes: database/category_types/column:user_id; database/category_types/foreign-key:user_id->.users(id); database/category_types/unique:user_id,name; database/category_types/unique:name; database/category_types/column:color; database/category_types/column:is_default",
@@ -204,7 +225,15 @@
       },
       {
         "description": "copy data from \"category_types\" to \"_prisma_new_category_types\"",
-        "sql": "INSERT INTO \"_prisma_new_category_types\" (\"id\", \"name\") SELECT \"id\", \"name\" FROM \"category_types\""
+        "sql": "INSERT INTO \"_prisma_new_category_types\" (\"id\", \"name\", \"user_id\") SELECT \"id\", \"name\", (SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid') FROM \"category_types\"",
+        "meta": {
+          "conversionCopy": {
+            "table": "category_types",
+            "expressions": {
+              "user_id": "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')"
+            }
+          }
+        }
       },
       {
         "description": "drop old table \"category_types\"",
@@ -282,6 +311,17 @@
       {
         "description": "verify \"category_types\" has exactly 1 foreign keys",
         "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('category_types')) = 1"
+      },
+      {
+        "description": "verify every value of \"user_id\" on \"category_types\" is stored as INTEGER",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"category_types\" WHERE typeof(\"user_id\") NOT IN ('null', 'integer'))",
+        "meta": {
+          "convertedColumn": {
+            "table": "category_types",
+            "column": "user_id",
+            "by": "conversion"
+          }
+        }
       }
     ]
   },
@@ -334,7 +374,15 @@
       },
       {
         "description": "copy data from \"contact_method_types\" to \"_prisma_new_contact_method_types\"",
-        "sql": "INSERT INTO \"_prisma_new_contact_method_types\" (\"id\", \"name\") SELECT \"id\", \"name\" FROM \"contact_method_types\""
+        "sql": "INSERT INTO \"_prisma_new_contact_method_types\" (\"id\", \"name\", \"user_id\") SELECT \"id\", \"name\", (SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid') FROM \"contact_method_types\"",
+        "meta": {
+          "conversionCopy": {
+            "table": "contact_method_types",
+            "expressions": {
+              "user_id": "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')"
+            }
+          }
+        }
       },
       {
         "description": "drop old table \"contact_method_types\"",
@@ -408,6 +456,17 @@
       {
         "description": "verify \"contact_method_types\" has exactly 1 foreign keys",
         "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('contact_method_types')) = 1"
+      },
+      {
+        "description": "verify every value of \"user_id\" on \"contact_method_types\" is stored as INTEGER",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"contact_method_types\" WHERE typeof(\"user_id\") NOT IN ('null', 'integer'))",
+        "meta": {
+          "convertedColumn": {
+            "table": "contact_method_types",
+            "column": "user_id",
+            "by": "conversion"
+          }
+        }
       }
     ]
   },
@@ -521,6 +580,27 @@
         "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('contact_methods')) = 2"
       }
     ]
+  },
+  {
+    "id": "data_migration.copy-legacy-categories",
+    "label": "Preserve existing category assignments",
+    "summary": "Copy the old category column to the join table",
+    "operationClass": "data",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "categories"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Copy the old category column to the join table",
+        "sql": "INSERT INTO categories (category_id, contact_id)\n          SELECT \"categoryTypeId\", id FROM contacts WHERE \"categoryTypeId\" IS NOT NULL\n          ON CONFLICT(category_id, contact_id) DO NOTHING"
+      }
+    ],
+    "postcheck": []
   },
   {
     "id": "recreateTable.contacts",
@@ -674,7 +754,15 @@
       },
       {
         "description": "copy data from \"important_date_types\" to \"_prisma_new_important_date_types\"",
-        "sql": "INSERT INTO \"_prisma_new_important_date_types\" (\"id\", \"name\") SELECT \"id\", \"name\" FROM \"important_date_types\""
+        "sql": "INSERT INTO \"_prisma_new_important_date_types\" (\"id\", \"name\", \"user_id\") SELECT \"id\", \"name\", (SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid') FROM \"important_date_types\"",
+        "meta": {
+          "conversionCopy": {
+            "table": "important_date_types",
+            "expressions": {
+              "user_id": "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')"
+            }
+          }
+        }
       },
       {
         "description": "drop old table \"important_date_types\"",
@@ -748,6 +836,17 @@
       {
         "description": "verify \"important_date_types\" has exactly 1 foreign keys",
         "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('important_date_types')) = 1"
+      },
+      {
+        "description": "verify every value of \"user_id\" on \"important_date_types\" is stored as INTEGER",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"important_date_types\" WHERE typeof(\"user_id\") NOT IN ('null', 'integer'))",
+        "meta": {
+          "convertedColumn": {
+            "table": "important_date_types",
+            "column": "user_id",
+            "by": "conversion"
+          }
+        }
       }
     ]
   },
@@ -911,7 +1010,15 @@
       },
       {
         "description": "copy data from \"relation_types\" to \"_prisma_new_relation_types\"",
-        "sql": "INSERT INTO \"_prisma_new_relation_types\" (\"id\", \"name\") SELECT \"id\", \"name\" FROM \"relation_types\""
+        "sql": "INSERT INTO \"_prisma_new_relation_types\" (\"id\", \"name\", \"user_id\") SELECT \"id\", \"name\", (SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid') FROM \"relation_types\"",
+        "meta": {
+          "conversionCopy": {
+            "table": "relation_types",
+            "expressions": {
+              "user_id": "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')"
+            }
+          }
+        }
       },
       {
         "description": "drop old table \"relation_types\"",
@@ -985,6 +1092,17 @@
       {
         "description": "verify \"relation_types\" has exactly 1 foreign keys",
         "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('relation_types')) = 1"
+      },
+      {
+        "description": "verify every value of \"user_id\" on \"relation_types\" is stored as INTEGER",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"relation_types\" WHERE typeof(\"user_id\") NOT IN ('null', 'integer'))",
+        "meta": {
+          "convertedColumn": {
+            "table": "relation_types",
+            "column": "user_id",
+            "by": "conversion"
+          }
+        }
       }
     ]
   },

@@ -29,8 +29,6 @@
     "prettier": "3.10.1"
   },
   "dependencies": {
-    "dotenv": "^18.0.10",
-    "force-graph": "^1.52.1",
-    "jose": "^6.3.0"
+    "force-graph": "^1.52.1"
   }
 }

@@ -1,10 +1,12 @@
+import type { CategoryType } from "@/entities/category";
+
 export interface Contact {
   id: number;
   name: string;
   lastName?: string | null;
   phone?: string | null;
   email?: string | null;
-  address?: string | null;
+  categories: CategoryType[];
   notes?: string | null;
 }
 
@@ -14,6 +16,7 @@ export interface ContactFormValues {
   phone: string;
   email: string;
   notes: string;
+  categoryIds: string[];
 }
 
 export const emptyContactFormValues: ContactFormValues = {
@@ -22,6 +25,7 @@ export const emptyContactFormValues: ContactFormValues = {
   phone: "",
   email: "",
   notes: "",
+  categoryIds: [],
 };
 
 export function contactToFormValues(contact: Contact): ContactFormValues {
@@ -31,5 +35,6 @@ export function contactToFormValues(contact: Contact): ContactFormValues {
     phone: contact.phone ?? "",
     email: contact.email ?? "",
     notes: contact.notes ?? "",
+    categoryIds: contact.categories.map(({ id }) => String(id)),
   };
 }

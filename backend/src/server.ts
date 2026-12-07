@@ -1,4 +1,5 @@
 import express from "express";
+import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 
 import {
   createBidirectionalRelation,
@@ -12,6 +13,7 @@ import {
 } from "./lib/contacts";
 
 import {
+  DictionaryError,
   getAllCategoryTypes,
   createCategoryType,
   updateCategoryType,
@@ -30,12 +32,7 @@ import {
   deleteImportantDateType,
 } from "./lib/types";
 
-import {
-  AuthError,
-  authenticateToken,
-  loginUser,
-  registerUser,
-} from "./lib/auth";
+import { AuthError, authenticateToken, deleteAccount, loginUser, registerUser } from "./lib/auth";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -93,6 +90,16 @@ app.get("/auth/me", authenticateToken, (req, res) => {
   });
 });
 
+app.delete("/auth/me", authenticateToken, async (_req, res) => {
+  try {
+    await deleteAccount(res.locals.authUser.id);
+    return res.sendStatus(204);
+  } catch (error) {
+    console.error("Ошибка при удалении аккаунта:", error);
+    return res.status(500).json({ error: "Не удалось удалить аккаунт" });
+  }
+});
+
 // ==================== CONTACTS ====================
 
 // Получение всех контактов пользователя.
@@ -112,168 +119,105 @@ app.get("/contacts", authenticateToken, async (req, res) => {
   }
 });
 
-// Создание контакта.
+class ContactInputError extends Error {}
+
+function readContactFields(body: unknown) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new ContactInputError("Некорректные данные");
+  }
+  const { name, secondName, lastName, address, notes, phone, email, categoryIds, ...unknown } =
+    body as Record<string, unknown>;
+  if (Object.keys(unknown).length) throw new ContactInputError("Переданы неизвестные поля");
+  if (name !== undefined && (typeof name !== "string" || !name.trim())) {
+    throw new ContactInputError("Имя должно быть непустой строкой");
+  }
+  if (phone !== undefined) {
+    const parsedPhone =
+      typeof phone === "string" && phone.startsWith("+")
+        ? parsePhoneNumberFromString(phone, { extract: false })
+        : undefined;
+    if (!parsedPhone?.isValid() || parsedPhone.ext || parsedPhone.number !== phone) {
+      throw new ContactInputError("Введите корректный телефон в международном формате");
+    }
+  }
+  if (
+    email !== undefined &&
+    email !== null &&
+    (typeof email !== "string" ||
+      email.length > 254 ||
+      (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())))
+  ) {
+    throw new ContactInputError("Некорректная электронная почта");
+  }
+
+  const optionalFields = { secondName, lastName, address, notes };
+  const fields: Partial<Record<keyof typeof optionalFields, string | null>> = {};
+  for (const key of ["secondName", "lastName", "address", "notes"] as const) {
+    const value = optionalFields[key];
+    if (value !== undefined && value !== null && typeof value !== "string") {
+      throw new ContactInputError("Некорректный формат дополнительных данных");
+    }
+    if (value !== undefined) fields[key] = value;
+  }
+
+  let selectedIds: number[] | undefined;
+  if (categoryIds !== undefined) {
+    if (
+      !Array.isArray(categoryIds) ||
+      !categoryIds.every(
+        (id: unknown): id is number => typeof id === "number" && Number.isSafeInteger(id) && id > 0,
+      )
+    ) {
+      throw new ContactInputError("Некорректный список категорий");
+    }
+    selectedIds = [...new Set(categoryIds)];
+  }
+
+  return {
+    ...fields,
+    name: name?.trim(),
+    phone: typeof phone === "string" ? phone : undefined,
+    email: typeof email === "string" ? email.trim() || null : email,
+    categoryIds: selectedIds,
+  };
+}
+
 app.post("/contacts", authenticateToken, async (req, res) => {
   try {
-    const userId = res.locals.authUser.id;
-    const body = req.body;
-
-    if (typeof body !== "object" || body === null || Array.isArray(body)) {
-      return res.status(400).json({
-        error: "Некорректные данные",
-      });
-    }
-
-    const { name, secondName, lastName, address, notes, phone, categoryIds } = body;
-
-    if (typeof name !== "string" || name.trim().length === 0) {
-      return res.status(400).json({
-        error: "Имя обязательно",
-      });
-    }
-
-    const optionalFields = [secondName, lastName, address, notes, phone];
-
-    if (
-      optionalFields.some(
-        (value) => value !== undefined && value !== null && typeof value !== "string",
-      )
-    ) {
-      return res.status(400).json({
-        error: "Некорректный формат дополнительных данных",
-      });
-    }
-
-    if (
-      categoryIds !== undefined &&
-      (!Array.isArray(categoryIds) ||
-        !categoryIds.every((id) => Number.isSafeInteger(id) && id > 0))
-    ) {
-      return res.status(400).json({
-        error: "categoryIds должен быть массивом положительных целых чисел",
-      });
-    }
-
-    const newContact = await createContact(userId, {
-      name: name.trim(),
-      secondName,
-      lastName,
-      address,
-      notes,
-      phone,
-      categoryIds,
-    });
-
-    return res.status(201).json(newContact);
+    const { name, phone, ...fields } = readContactFields(req.body);
+    if (!name || !phone) throw new ContactInputError("Имя и телефон обязательны");
+    const contact = await createContact(res.locals.authUser.id, { ...fields, name, phone });
+    return res.status(201).json(contact);
   } catch (error) {
+    if (error instanceof ContactInputError) return res.status(400).json({ error: error.message });
+    if (error instanceof ResourceNotFoundError)
+      return res.status(404).json({ error: error.message });
     console.error("Ошибка при создании контакта:", error);
-
-    return res.status(500).json({
-      error: "Ошибка при создании контакта",
-    });
+    return res.status(500).json({ error: "Ошибка при создании контакта" });
   }
 });
 
-// Редактирование контакта.
 app.put("/contacts/:id", authenticateToken, async (req, res) => {
   try {
-    const userId = res.locals.authUser.id;
     const id = Number(req.params.id);
-    const body = req.body;
-
-    if (!Number.isSafeInteger(id) || id <= 0) {
-      return res.status(400).json({
-        error: "Некорректный ID контакта",
-      });
+    if (!Number.isSafeInteger(id) || id <= 0)
+      throw new ContactInputError("Некорректный ID контакта");
+    const fields = readContactFields(req.body);
+    if (Object.values(fields).every((value) => value === undefined)) {
+      throw new ContactInputError("Нет данных для изменения");
     }
-
-    if (typeof body !== "object" || body === null || Array.isArray(body)) {
-      return res.status(400).json({
-        error: "Некорректные данные",
-      });
-    }
-
-    const allowedFields = [
-      "name",
-      "secondName",
-      "lastName",
-      "address",
-      "notes",
-      "phone",
-      "categoryIds",
-    ];
-
-    if (Object.keys(body).some((key) => !allowedFields.includes(key))) {
-      return res.status(400).json({
-        error: "Переданы неизвестные поля",
-      });
-    }
-
-    const { name, secondName, lastName, address, notes, phone, categoryIds } = body;
-
-    if (name !== undefined && (typeof name !== "string" || name.trim().length === 0)) {
-      return res.status(400).json({
-        error: "Имя должно быть непустой строкой",
-      });
-    }
-
-    const optionalFields = [secondName, lastName, address, notes, phone];
-
-    if (
-      optionalFields.some(
-        (value) => value !== undefined && value !== null && typeof value !== "string",
-      )
-    ) {
-      return res.status(400).json({
-        error: "Некорректный формат дополнительных данных",
-      });
-    }
-
-    if (
-      categoryIds !== undefined &&
-      (!Array.isArray(categoryIds) ||
-        !categoryIds.every((cid) => Number.isSafeInteger(cid) && cid > 0))
-    ) {
-      return res.status(400).json({
-        error: "categoryIds должен быть массивом положительных целых чисел",
-      });
-    }
-
-    const data = {
-      ...(name !== undefined ? { name: name.trim() } : {}),
-      ...(secondName !== undefined ? { secondName } : {}),
-      ...(lastName !== undefined ? { lastName } : {}),
-      ...(address !== undefined ? { address } : {}),
-      ...(notes !== undefined ? { notes } : {}),
-      ...(phone !== undefined ? { phone } : {}),
-      ...(categoryIds !== undefined ? { categoryIds } : {}),
-    };
-
-    if (Object.keys(data).length === 0) {
-      return res.status(400).json({
-        error: "Нет данных для изменения",
-      });
-    }
-
-    const updatedContact = await updateContact(id, userId, data);
-
-    if (!updatedContact) {
-      return res.status(404).json({
-        error: "Контакт не найден",
-      });
-    }
-
-    return res.status(200).json(updatedContact);
+    const contact = await updateContact(id, res.locals.authUser.id, fields);
+    if (!contact) return res.status(404).json({ error: "Контакт не найден" });
+    return res.status(200).json(contact);
   } catch (error) {
+    if (error instanceof ContactInputError) return res.status(400).json({ error: error.message });
+    if (error instanceof ResourceNotFoundError)
+      return res.status(404).json({ error: error.message });
     console.error("Ошибка при обновлении контакта:", error);
-
-    return res.status(500).json({
-      error: "Ошибка при обновлении контакта",
-    });
+    return res.status(500).json({ error: "Ошибка при обновлении контакта" });
   }
 });
 
-// Удаление контакта.
 app.delete("/contacts/:id", authenticateToken, async (req, res) => {
   try {
     const userId = res.locals.authUser.id;
@@ -416,8 +360,11 @@ type DictionaryUpdateData = {
 
 type DictionaryFunctions = {
   getAll: (userId: number) => Promise<unknown>;
+
   create: (data: DictionaryCreateData) => Promise<unknown>;
+
   update: (id: number, userId: number, data: DictionaryUpdateData) => Promise<unknown>;
+
   remove: (id: number, userId: number) => Promise<unknown>;
 };
 
@@ -454,6 +401,9 @@ function registerDictionaryRoutes(
   app.post(path, authenticateToken, async (req, res) => {
     try {
       const userId = res.locals.authUser.id;
+      if (req.body?.isDefault !== undefined) {
+        return res.status(400).json({ error: "Поле isDefault устанавливает сервер" });
+      }
       const name = req.body?.name;
       const color = req.body?.color;
 
@@ -479,6 +429,9 @@ function registerDictionaryRoutes(
 
       return res.status(201).json(item);
     } catch (error) {
+      if (error instanceof DictionaryError) {
+        return res.status(error.statusCode).json({ error: error.message });
+      }
       console.error(`Ошибка при создании записи в ${path}:`, error);
 
       return res.status(500).json({
@@ -494,6 +447,9 @@ function registerDictionaryRoutes(
       const userId = res.locals.authUser.id;
       const id = Number(req.params.id);
 
+      if (req.body?.isDefault !== undefined) {
+        return res.status(400).json({ error: "Поле isDefault устанавливает сервер" });
+      }
       const name = req.body?.name;
       const color = req.body?.color;
 
@@ -530,6 +486,9 @@ function registerDictionaryRoutes(
 
       return res.status(200).json(item);
     } catch (error) {
+      if (error instanceof DictionaryError) {
+        return res.status(error.statusCode).json({ error: error.message });
+      }
       console.error(`Ошибка при обновлении записи в ${path}:`, error);
 
       return res.status(500).json({
@@ -564,6 +523,9 @@ function registerDictionaryRoutes(
         item,
       });
     } catch (error) {
+      if (error instanceof DictionaryError) {
+        return res.status(error.statusCode).json({ error: error.message });
+      }
       console.error(`Ошибка при удалении записи из ${path}:`, error);
 
       return res.status(500).json({
@@ -584,7 +546,9 @@ registerDictionaryRoutes(
     update: updateCategoryType,
     remove: deleteCategoryType,
   },
-  { supportsColor: true },
+  {
+    supportsColor: true,
+  },
 );
 
 // Типы отношений.

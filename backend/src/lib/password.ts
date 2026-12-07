@@ -1,8 +1,4 @@
-import {
-  randomBytes,
-  scrypt,
-  timingSafeEqual,
-} from "node:crypto";
+import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 
 const KEY_LENGTH = 64;
 
@@ -11,10 +7,7 @@ const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 
 // Асинхронное получение хэша пароля.
-function deriveKey(
-  password: string,
-  salt: Buffer,
-): Promise<Buffer> {
+function deriveKey(password: string, salt: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     scrypt(
       password,
@@ -39,9 +32,7 @@ function deriveKey(
 }
 
 // Создание хэша пароля.
-export async function hashPassword(
-  password: string,
-): Promise<string> {
+export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
 
   const hash = await deriveKey(password, salt);
@@ -57,10 +48,7 @@ export async function hashPassword(
 }
 
 // Проверка введённого пароля.
-export async function verifyPassword(
-  password: string,
-  storedHash: string,
-): Promise<boolean> {
+export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
   try {
     const parts = storedHash.split("$");
 
@@ -70,21 +58,14 @@ export async function verifyPassword(
 
     const [, n, r, p, saltString, hashString] = parts;
 
-    if (
-      Number(n) !== SCRYPT_N ||
-      Number(r) !== SCRYPT_R ||
-      Number(p) !== SCRYPT_P
-    ) {
+    if (Number(n) !== SCRYPT_N || Number(r) !== SCRYPT_R || Number(p) !== SCRYPT_P) {
       return false;
     }
 
     const salt = Buffer.from(saltString, "base64url");
     const originalHash = Buffer.from(hashString, "base64url");
 
-    if (
-      salt.length !== 16 ||
-      originalHash.length !== KEY_LENGTH
-    ) {
+    if (salt.length !== 16 || originalHash.length !== KEY_LENGTH) {
       return false;
     }
 

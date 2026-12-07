@@ -1,16 +1,15 @@
-import { or } from "@prisma/orm-sqlite/orm-client";
+import { and, or } from "@prisma/orm-sqlite/orm-client";
 import { db } from "../../prisma/db";
+import { EMAIL_TYPE, PHONE_TYPE } from "./types";
 
 // Ошибка, если запись не принадлежит пользователю
 // или вообще не существует.
 export class ResourceNotFoundError extends Error {
-  constructor() {
-    super("Запись не найдена");
+  constructor(message = "Запись не найдена") {
+    super(message);
     this.name = "ResourceNotFoundError";
   }
 }
-
-const PHONE_TYPE = "phone";
 
 // ==================== CONTACTS ====================
 
@@ -20,68 +19,126 @@ interface ContactData {
   lastName?: string | null;
   address?: string | null;
   notes?: string | null;
-}
-
-type ContactUpdateData = Partial<ContactData>;
-
-interface ContactInput extends ContactUpdateData {
-  phone?: string;
+  phone: string;
+  email?: string | null;
   categoryIds?: number[];
 }
 
-// Создание контакта.
-// userId всегда берётся из JWT, а не из тела запроса.
-export async function createContact(userId: number, data: ContactInput) {
-  const { phone, categoryIds, ...contactData } = data;
+type ContactUpdateData = Partial<ContactData>;
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-  const contact = await db.orm.Contact.create({
-    ...contactData,
-    name: contactData.name ?? "",
-    userId,
-  });
+async function saveContactMethod(
+  tx: Transaction,
+  userId: number,
+  contactId: number,
+  name: string,
+  value: string | null | undefined,
+) {
+  if (value === undefined) return;
+  const types = (await tx.orm.ContactMethodType.where({ userId }).all()).filter(
+    (type) => type.name.toLowerCase() === name.toLowerCase(),
+  );
+  let type = types.find((candidate) => candidate.name === name) ?? types[0];
 
-  if (phone) await savePhone(contact.id, phone);
-  if (categoryIds) await saveCategories(contact.id, categoryIds);
+  if (!type && value) {
+    type = await tx.orm.ContactMethodType.create({ userId, name, isDefault: 1 });
+  }
+  if (!type) {
+    if (value) throw new Error("Не удалось создать тип контактных данных");
+    return;
+  }
 
-  return contact;
+  const typeIds = types.length ? types.map((candidate) => candidate.id) : [type.id];
+  const methods = tx.orm.ContactMethod.where((method) =>
+    and(method.contactId.eq(contactId), method.typeId.in(typeIds)),
+  );
+  if (!value) {
+    await methods.deleteAndCount();
+    return;
+  }
+  const existing = await methods.orderBy((method) => method.id.asc()).first();
+  if (existing) {
+    await tx.orm.ContactMethod.where({ id: existing.id }).update({ value });
+  } else {
+    await tx.orm.ContactMethod.create({ contactId, typeId: type.id, value });
+  }
 }
 
-// Получение контактов конкретного пользователя.
-// Возвращает каждый контакт с полями phone и categoryIds.
+async function saveCategories(
+  tx: Transaction,
+  userId: number,
+  contactId: number,
+  categoryIds: number[] | undefined,
+) {
+  if (categoryIds === undefined) return;
+  if (categoryIds.length) {
+    const categories = await tx.orm.CategoryType.where({ userId }).all();
+    const ownedIds = new Set(categories.map((category) => category.id));
+    if (categoryIds.some((id) => !ownedIds.has(id))) {
+      throw new ResourceNotFoundError("Категория не найдена");
+    }
+  }
+
+  const current = await tx.orm.Category.where({ contactId }).all();
+  const nextIds = new Set(categoryIds);
+  const currentIds = new Set(current.map((item) => item.categoryId));
+
+  for (const item of current) {
+    if (!nextIds.has(item.categoryId)) await tx.orm.Category.where({ id: item.id }).delete();
+  }
+  const added = categoryIds.filter((id) => !currentIds.has(id));
+  if (added.length) {
+    await tx.orm.Category.createAll(added.map((categoryId) => ({ contactId, categoryId })));
+  }
+}
+
+export async function createContact(userId: number, data: ContactData) {
+  const { phone, email, categoryIds, ...fields } = data;
+  return await db.transaction(async (tx) => {
+    const contact = await tx.orm.Contact.create({ ...fields, userId });
+    if (!contact) throw new Error("Не удалось создать контакт");
+    await saveContactMethod(tx, userId, contact.id, PHONE_TYPE, phone);
+    await saveContactMethod(tx, userId, contact.id, EMAIL_TYPE, email);
+    await saveCategories(tx, userId, contact.id, categoryIds);
+    return tx.orm.Contact.where({ id: contact.id, userId })
+      .include("categories", (categories) => categories.include("category"))
+      .include("contactMethods", (methods) => methods.include("type"))
+      .first();
+  });
+}
+
 export async function getAllContacts(userId: number) {
-  const contacts = await db.orm.Contact
-    .where({ userId })
+  const contacts = await db.orm.Contact.where({ userId })
     .include("categories", (categories) => categories.include("category"))
     .include("contactMethods", (methods) => methods.include("type"))
     .orderBy((contact) => contact.name.asc())
     .all();
-
   return contacts.map((contact) => ({
     ...contact,
     phone:
-      contact.contactMethods?.find((m) => m.type?.name === PHONE_TYPE)?.value ?? "",
-    categoryIds: (contact.categories ?? []).map((c) => c.category.id),
+      contact.contactMethods
+        .toSorted((first, second) => first.id - second.id)
+        .find((method) => method.type.name.toLowerCase() === PHONE_TYPE.toLowerCase())?.value ?? "",
+    categoryIds: contact.categories.map(({ categoryId }) => categoryId),
   }));
 }
 
-// Редактирование только собственного контакта.
-export async function updateContact(id: number, userId: number, data: ContactInput) {
-  const contact = await db.orm.Contact.where({ id, userId }).first();
-
-  if (!contact) {
-    return null;
-  }
-
-  const { phone, categoryIds, ...contactData } = data;
-
-  if (Object.keys(contactData).length > 0) {
-    await db.orm.Contact.where({ id, userId }).update(contactData);
-  }
-
-  if (phone !== undefined) await savePhone(id, phone);
-  if (categoryIds !== undefined) await saveCategories(id, categoryIds);
-
-  return await db.orm.Contact.where({ id, userId }).first();
+export async function updateContact(id: number, userId: number, data: ContactUpdateData) {
+  const { phone, email, categoryIds, ...fields } = data;
+  return await db.transaction(async (tx) => {
+    const contact = await tx.orm.Contact.where({ id, userId }).first();
+    if (!contact) return null;
+    if (Object.values(fields).some((value) => value !== undefined)) {
+      await tx.orm.Contact.where({ id, userId }).update(fields);
+    }
+    await saveContactMethod(tx, userId, id, PHONE_TYPE, phone);
+    await saveContactMethod(tx, userId, id, EMAIL_TYPE, email);
+    await saveCategories(tx, userId, id, categoryIds);
+    return tx.orm.Contact.where({ id, userId })
+      .include("categories", (categories) => categories.include("category"))
+      .include("contactMethods", (methods) => methods.include("type"))
+      .first();
+  });
 }
 
 // Удаление собственного контакта.
@@ -98,11 +155,8 @@ export async function deleteContact(id: number, userId: number) {
       or(relation.id1.eq(id), relation.id2.eq(id)),
     ).deleteAndCount();
 
-    // Телефон и категории: ON DELETE CASCADE удалит их,
-    // но явное удаление надёжнее, если каскад не настроен.
-    await tx.orm.ContactMethod.where({ contactId: id }).delete();
-    await tx.orm.ContactCategory.where({ contactId: id }).delete();
-
+    // Контактные данные, даты и назначения категорий
+    // удалятся благодаря ON DELETE CASCADE.
     await tx.orm.Contact.where({ id, userId }).delete();
 
     return contact;
@@ -122,7 +176,9 @@ interface RelationData {
 async function checkRelationOwnership(userId: number, data: RelationData) {
   const [contact1, contact2, type] = await Promise.all([
     db.orm.Contact.where({ id: data.id1, userId }).first(),
+
     db.orm.Contact.where({ id: data.id2, userId }).first(),
+
     db.orm.RelationType.where({ id: data.typeId, userId }).first(),
   ]);
 
@@ -135,18 +191,19 @@ async function checkRelationOwnership(userId: number, data: RelationData) {
 export async function getAllRelations(userId: number) {
   const [contacts, relationTypes, relations] = await Promise.all([
     db.orm.Contact.where({ userId }).all(),
+
     db.orm.RelationType.where({ userId }).all(),
+
     db.orm.Relation.include("type").all(),
   ]);
 
   const contactIds = new Set(contacts.map((contact) => contact.id));
+
   const typeIds = new Set(relationTypes.map((type) => type.id));
 
   return relations.filter(
     (relation) =>
-      contactIds.has(relation.id1) &&
-      contactIds.has(relation.id2) &&
-      typeIds.has(relation.typeId),
+      contactIds.has(relation.id1) && contactIds.has(relation.id2) && typeIds.has(relation.typeId),
   );
 }
 
@@ -164,55 +221,17 @@ export async function createBidirectionalRelation(userId: number, data: Relation
   const { id1, id2, typeId } = data;
 
   return await db.orm.Relation.createAll(
-    [data, { id1: id2, id2: id1, typeId }],
+    [
+      data,
+      {
+        id1: id2,
+        id2: id1,
+        typeId,
+      },
+    ],
     {
       onConflict: "skip",
       conflictOn: ["id1", "id2", "typeId"],
     },
   );
-}
-
-// ==================== CATEGORIES ====================
-
-const DEFAULT_CATEGORIES = [
-  { name: "семья", color: "#ff6b6b" },
-  { name: "работа", color: "#4dabf7" },
-  { name: "учёба", color: "#51cf66" },
-];
-
-export async function ensureDefaultCategories() {
-  for (const category of DEFAULT_CATEGORIES) {
-    const existing = await db.orm.CategoryType.where({ name: category.name }).first();
-    if (!existing) await db.orm.CategoryType.create(category);
-  }
-}
-
-// ==================== HELPERS ====================
-
-async function getPhoneTypeId(): Promise<number> {
-  const existing = await db.orm.ContactMethodType.where({ name: PHONE_TYPE }).first();
-  if (existing) return existing.id;
-
-  const created = await db.orm.ContactMethodType.create({ name: PHONE_TYPE });
-  return created.id;
-}
-
-// Заменяет телефон контакта
-async function savePhone(contactId: number, phone: string) {
-  const typeId = await getPhoneTypeId();
-
-  await db.orm.ContactMethod.where({ contactId, typeId }).delete();
-
-  if (phone.trim()) {
-    await db.orm.ContactMethod.create({ contactId, typeId, value: phone.trim() });
-  }
-}
-
-// Заменяет список категорий контакта
-async function saveCategories(contactId: number, categoryIds: number[]) {
-  await db.orm.ContactCategory.where({ contactId }).delete();
-
-  for (const categoryId of categoryIds) {
-    await db.orm.ContactCategory.create({ contactId, categoryId });
-  }
 }

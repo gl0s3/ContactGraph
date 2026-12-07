@@ -1,23 +1,41 @@
-import type { Category } from "../model/category";
+import { api } from "@/shared/api";
+import type { CategoryType } from "../model/category";
 
-const CATEGORY_COLORS = ["#ff6b6b", "#4dabf7", "#51cf66", "#ffd43b", "#cc5de8", "#ff922b", "#20c997", "#f06595"];
+type CategoryValues = Pick<CategoryType, "name" | "color">;
 
-export async function fetchCategories(): Promise<Category[]> {
-  const response = await fetch("/category-types");
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return (await response.json()) as Category[];
+const categoryColors = [
+  "#ff6b6b",
+  "#4dabf7",
+  "#51cf66",
+  "#ffd43b",
+  "#cc5de8",
+  "#ff922b",
+  "#20c997",
+  "#f06595",
+];
+
+export function randomCategoryColor() {
+  return categoryColors[Math.floor(Math.random() * categoryColors.length)];
 }
 
-export function randomCategoryColor(): string {
-  return CATEGORY_COLORS[Math.floor(Math.random() * CATEGORY_COLORS.length)];
+export async function createCategory(values: CategoryValues) {
+  const { data } = await api.post<CategoryType>("/category-types", values);
+  return data;
 }
 
-export async function createCategory(name: string, color: string): Promise<Category> {
-  const response = await fetch("/category-types", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, color }),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return (await response.json()) as Category;
+export async function fetchCategories() {
+  const { data } = await api.get<CategoryType[]>("/category-types");
+  return data;
+}
+
+export async function saveCategory(values: CategoryValues, id?: number) {
+  if (id === undefined) {
+    await createCategory(values);
+  } else {
+    await api.put(`/category-types/${id}`, values);
+  }
+}
+
+export async function deleteCategory(id: number) {
+  await api.delete(`/category-types/${id}`);
 }

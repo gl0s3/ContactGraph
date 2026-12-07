@@ -52,6 +52,27 @@
     ]
   },
   {
+    "id": "data_migration.reserve-legacy-contact-owner",
+    "label": "Keep existing contacts under a reserved account",
+    "summary": "Create a non-login owner for imported contacts",
+    "operationClass": "data",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "users"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create a non-login owner for imported contacts",
+        "sql": "INSERT INTO users (name, email, password_hash, created_at, \"updatedAt\")\n          SELECT 'Импортированные данные', 'legacy-import@contactgraph.invalid', 'disabled',\n                 datetime('now'), datetime('now')\n          WHERE EXISTS (SELECT 1 FROM contacts)\n          ON CONFLICT(email) DO NOTHING"
+      }
+    ],
+    "postcheck": []
+  },
+  {
     "id": "recreateTable.contacts",
     "label": "Recreate table contacts",
     "summary": "Recreates table contacts to apply schema changes: database/contacts/column:user_id; database/contacts/foreign-key:user_id->.users(id)",
@@ -100,7 +121,15 @@
       },
       {
         "description": "copy data from \"contacts\" to \"_prisma_new_contacts\"",
-        "sql": "INSERT INTO \"_prisma_new_contacts\" (\"address\", \"categoryTypeId\", \"created_at\", \"id\", \"last_name\", \"name\", \"notes\", \"second_name\", \"updatedAt\") SELECT \"address\", \"categoryTypeId\", \"created_at\", \"id\", \"last_name\", \"name\", \"notes\", \"second_name\", \"updatedAt\" FROM \"contacts\""
+        "sql": "INSERT INTO \"_prisma_new_contacts\" (\"address\", \"categoryTypeId\", \"created_at\", \"id\", \"last_name\", \"name\", \"notes\", \"second_name\", \"updatedAt\", \"user_id\") SELECT \"address\", \"categoryTypeId\", \"created_at\", \"id\", \"last_name\", \"name\", \"notes\", \"second_name\", \"updatedAt\", (SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid') FROM \"contacts\"",
+        "meta": {
+          "conversionCopy": {
+            "table": "contacts",
+            "expressions": {
+              "user_id": "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')"
+            }
+          }
+        }
       },
       {
         "description": "drop old table \"contacts\"",
@@ -170,6 +199,17 @@
       {
         "description": "verify \"contacts\" has exactly 2 foreign keys",
         "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('contacts')) = 2"
+      },
+      {
+        "description": "verify every value of \"user_id\" on \"contacts\" is stored as INTEGER",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"contacts\" WHERE typeof(\"user_id\") NOT IN ('null', 'integer'))",
+        "meta": {
+          "convertedColumn": {
+            "table": "contacts",
+            "column": "user_id",
+            "by": "conversion"
+          }
+        }
       }
     ]
   }

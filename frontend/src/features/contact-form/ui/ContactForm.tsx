@@ -1,5 +1,6 @@
 import { useState, type ClipboardEvent } from "react";
 import {
+  Alert,
   Button,
   Group,
   MultiSelect,
@@ -12,18 +13,20 @@ import {
   type PhoneInputCountryData,
 } from "@mantine/core";
 import { isEmail, useForm } from "@mantine/form";
-import { createCategory, randomCategoryColor, type Category } from "@/entities/category";
 import { CheckIcon } from "@phosphor-icons/react";
 import { getCountryCallingCode, type CountryCode } from "libphonenumber-js/max";
+import { createCategory, randomCategoryColor, type CategoryType } from "@/entities/category";
 import type { ContactFormValues } from "@/entities/contact";
 import { getDefaultCountry, normalizePhone, parsePhone } from "../model/phone";
 
 interface ContactFormProps {
   initialValues: ContactFormValues;
-  categories: Category[];
+  categories: CategoryType[];
+  categoriesReady: boolean;
+  onCategoryCreated: (category: CategoryType) => void;
   isEditing: boolean;
   saving: boolean;
-  onSubmit: (values: ContactFormValues) => void;
+  onSubmit: (values: ContactFormValues) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -56,6 +59,8 @@ function resolveCountry(value: string) {
 export function ContactForm({
   initialValues,
   categories,
+  categoriesReady,
+  onCategoryCreated,
   isEditing,
   saving,
   onSubmit,
@@ -85,7 +90,22 @@ export function ContactForm({
       email: (value) => (value.trim() ? validateEmail(value.trim()) : null),
     },
   });
-  const [newNames, setNewNames] = useState<string[]>([]);
+
+  const [categorySearch, setCategorySearch] = useState("");
+  const [categoryError, setCategoryError] = useState("");
+  const name = categorySearch.trim();
+  const selectedDrafts = form.values.categoryIds.filter((id) => id.startsWith("new:"));
+  const canCreate =
+    categoriesReady &&
+    name &&
+    !categories.some((category) => category.name.toLowerCase() === name.toLowerCase()) &&
+    !selectedDrafts.some((id) => id.slice(4).toLowerCase() === name.toLowerCase());
+  const categoryOptions = [
+    ...categories.map(({ id, name }) => ({ value: String(id), label: name })),
+    ...selectedDrafts.map((id) => ({ value: id, label: id.slice(4) })),
+    ...(canCreate ? [{ value: `new:${name}`, label: `Создать «${name}»` }] : []),
+  ];
+
   const phone = form.values.phone;
   const phoneIsValid = normalizePhone(phone.number, phone.country);
   const phoneInput = form.getInputProps("phone");
@@ -109,36 +129,49 @@ export function ContactForm({
     }
   }
 
-  async function handleSubmit({ phone, ...values }: typeof form.values) {
-    if (saving) return;
-
+  async function submit({ phone, ...values }: typeof form.values) {
     const normalized = normalizePhone(phone.number, phone.country);
-    if (!normalized) return;
+    if (saving || !normalized) return;
 
-    const categoryIds: string[] = [];
-    for (const value of values.categoryIds) {
-      if (value.startsWith("new:")) {
-        const created = await createCategory(value.slice(4), randomCategoryColor());
-        categoryIds.push(String(created.id));
-      } else {
-        categoryIds.push(value);
+    setCategoryError("");
+    const categoryIds = categoriesReady
+      ? values.categoryIds.filter(
+          (id) =>
+            id.startsWith("new:") || categories.some((category) => String(category.id) === id),
+        )
+      : [...values.categoryIds];
+
+    try {
+      for (const [index, id] of categoryIds.entries()) {
+        if (!id.startsWith("new:")) continue;
+        const name = id.slice(4);
+        const category =
+          categories.find((item) => item.name.toLowerCase() === name.toLowerCase()) ??
+          (await createCategory({ name, color: randomCategoryColor() }));
+        onCategoryCreated(category);
+        categoryIds[index] = String(category.id);
+        form.setFieldValue("categoryIds", [...categoryIds]);
       }
+    } catch (error) {
+      setCategoryError(error instanceof Error ? error.message : "Не удалось создать категорию");
+      return;
     }
 
-    onSubmit({
-      ...values,
-      phone: normalized,
-      email: values.email.trim(),
-      categoryIds,
-    });
+    await onSubmit({ ...values, phone: normalized, email: values.email.trim(), categoryIds });
   }
+
   return (
     <Paper withBorder shadow="xs" radius="md" p="lg" mb="lg">
       <Title order={2} size="h4" mb="md">
         {isEditing ? "Редактировать контакт" : "Добавить контакт"}
       </Title>
 
-      <form noValidate onSubmit={form.onSubmit(handleSubmit)}>
+      <form noValidate onSubmit={form.onSubmit(submit)}>
+        {categoryError && (
+          <Alert color="red" role="alert" mb="md">
+            {categoryError}
+          </Alert>
+        )}
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <TextInput
             label="Имя"
@@ -203,34 +236,33 @@ export function ContactForm({
             autoComplete="email"
             {...form.getInputProps("email")}
           />
-          <TextInput placeholder="Заметки" aria-label="Заметки" {...form.getInputProps("notes")} />
           <MultiSelect
             label="Категории"
+            data={categoryOptions}
             placeholder="Выбери или создай категорию"
+            searchValue={categorySearch}
+            onSearchChange={setCategorySearch}
+            disabled={form.submitting || saving}
             searchable
-            data={[
-              ...categories.map((c) => ({ value: String(c.id), label: c.name })),
-              ...newNames.map((name) => ({ value: `new:${name}`, label: name })),
-            ]}
-            onCreate={(query) => {
-              const name = query.trim();
-              const existing = categories.find((c) => c.name.toLowerCase() === name.toLowerCase());
-              if (existing) return { value: String(existing.id), label: existing.name };
-
-              setNewNames((prev) => (prev.includes(name) ? prev : [...prev, name]));
-              return { value: `new:${name}`, label: name };
-            }}
+            clearable
+            nothingFoundMessage="Категории не найдены"
             {...form.getInputProps("categoryIds")}
           />
+          <TextInput placeholder="Заметки" aria-label="Заметки" {...form.getInputProps("notes")} />
         </SimpleGrid>
 
         <Group mt="md">
-          <Button type="submit" disabled={saving}>
-            {saving ? "Сохранение..." : isEditing ? "Сохранить" : "Добавить"}
+          <Button type="submit" disabled={saving || form.submitting}>
+            {saving || form.submitting ? "Сохранение..." : isEditing ? "Сохранить" : "Добавить"}
           </Button>
 
           {isEditing && (
-            <Button type="button" variant="default" onClick={onCancel}>
+            <Button
+              type="button"
+              variant="default"
+              onClick={onCancel}
+              disabled={form.submitting || saving}
+            >
               Отмена
             </Button>
           )}

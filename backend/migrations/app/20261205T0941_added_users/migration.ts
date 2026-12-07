@@ -3,7 +3,7 @@ import type { Contract as Start } from '../../snapshots/90697b338ec81a8d55a5754a
 import startContract from '../../snapshots/90697b338ec81a8d55a5754a2bc0fd2e1a254899bffac58d290b12f749f633db/contract.json' with { type: 'json' };
 import type { Contract as End } from '../../snapshots/bd69fa6d837d689929eadb2484a89b7e11d1a33da2295aed4b4de948b7dc38f1/contract';
 import endContract from '../../snapshots/bd69fa6d837d689929eadb2484a89b7e11d1a33da2295aed4b4de948b7dc38f1/contract.json' with { type: 'json' };
-import { Migration, MigrationCLI, col, fn, sql, unique } from '@prisma/orm-sqlite/migration';
+import { Migration, MigrationCLI, col, dataTransform, fn, sql, unique } from '@prisma/orm-sqlite/migration';
 
 export default class M extends Migration<Start, End> {
   override readonly startContractJson = startContract;
@@ -27,6 +27,17 @@ export default class M extends Migration<Start, End> {
           col('updatedAt', 'TEXT', { notNull: true, codecRef: { codecId: 'sqlite/datetime@1' } }),
         ],
         constraints: [unique(['email'])],
+      }),
+      dataTransform({
+        id: 'data_migration.reserve-legacy-contact-owner',
+        label: 'Keep existing contacts under a reserved account',
+        table: 'users',
+        description: 'Create a non-login owner for imported contacts',
+        run: () => `INSERT INTO users (name, email, password_hash, created_at, "updatedAt")
+          SELECT 'Импортированные данные', 'legacy-import@contactgraph.invalid', 'disabled',
+                 datetime('now'), datetime('now')
+          WHERE EXISTS (SELECT 1 FROM contacts)
+          ON CONFLICT(email) DO NOTHING`,
       }),
       this.recreateTable({
         tableName: 'contacts',
@@ -115,6 +126,9 @@ export default class M extends Migration<Start, End> {
           'second_name',
           'updatedAt',
         ],
+        copyExpressions: {
+          user_id: "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')",
+        },
         indexes: [
           { name: 'contacts_categoryTypeId_idx_ff910a5e', columns: ['categoryTypeId'] },
           { name: 'contacts_user_id_idx_6c952402', columns: ['user_id'] },

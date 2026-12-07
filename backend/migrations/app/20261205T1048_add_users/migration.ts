@@ -7,6 +7,7 @@ import {
   Migration,
   MigrationCLI,
   col,
+  dataTransform,
   foreignKey,
   sql,
   unique,
@@ -46,6 +47,18 @@ export default class M extends Migration<Start, End> {
         table: 'categories',
         index: 'categories_contact_id_idx_f6f6ad79',
         columns: ['contact_id'],
+      }),
+      dataTransform({
+        id: 'data_migration.reserve-legacy-dictionary-owner',
+        label: 'Keep existing dictionaries under a reserved account',
+        table: 'users',
+        description: 'Create a non-login owner for imported dictionaries',
+        run: () => `INSERT INTO users (name, email, password_hash, created_at, "updatedAt")
+          SELECT 'Импортированные данные', 'legacy-import@contactgraph.invalid', 'disabled',
+                 datetime('now'), datetime('now')
+          WHERE EXISTS (SELECT 1 FROM category_types UNION ALL SELECT 1 FROM contact_method_types
+                        UNION ALL SELECT 1 FROM important_date_types UNION ALL SELECT 1 FROM relation_types)
+          ON CONFLICT(email) DO NOTHING`,
       }),
       this.recreateTable({
         tableName: 'category_types',
@@ -95,6 +108,9 @@ export default class M extends Migration<Start, End> {
           ],
         },
         schemaColumnNames: ['id', 'name'],
+        copyExpressions: {
+          user_id: "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')",
+        },
         indexes: [{ name: 'category_types_user_id_idx_6c952402', columns: ['user_id'] }],
         summary:
           'Recreates table category_types to apply schema changes: database/category_types/column:user_id; database/category_types/foreign-key:user_id->.users(id); database/category_types/unique:user_id,name; database/category_types/unique:name; database/category_types/column:color; database/category_types/column:is_default',
@@ -173,6 +189,9 @@ export default class M extends Migration<Start, End> {
           ],
         },
         schemaColumnNames: ['id', 'name'],
+        copyExpressions: {
+          user_id: "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')",
+        },
         indexes: [{ name: 'contact_method_types_user_id_idx_6c952402', columns: ['user_id'] }],
         summary:
           'Recreates table contact_method_types to apply schema changes: database/contact_method_types/column:user_id; database/contact_method_types/foreign-key:user_id->.users(id); database/contact_method_types/unique:user_id,name; database/contact_method_types/unique:name; database/contact_method_types/column:is_default',
@@ -273,6 +292,15 @@ export default class M extends Migration<Start, End> {
           },
         ],
         operationClass: 'widening',
+      }),
+      dataTransform({
+        id: 'data_migration.copy-legacy-categories',
+        label: 'Preserve existing category assignments',
+        table: 'categories',
+        description: 'Copy the old category column to the join table',
+        run: () => `INSERT INTO categories (category_id, contact_id)
+          SELECT "categoryTypeId", id FROM contacts WHERE "categoryTypeId" IS NOT NULL
+          ON CONFLICT(category_id, contact_id) DO NOTHING`,
       }),
       this.recreateTable({
         tableName: 'contacts',
@@ -412,6 +440,9 @@ export default class M extends Migration<Start, End> {
           ],
         },
         schemaColumnNames: ['id', 'name'],
+        copyExpressions: {
+          user_id: "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')",
+        },
         indexes: [{ name: 'important_date_types_user_id_idx_6c952402', columns: ['user_id'] }],
         summary:
           'Recreates table important_date_types to apply schema changes: database/important_date_types/column:user_id; database/important_date_types/foreign-key:user_id->.users(id); database/important_date_types/unique:user_id,name; database/important_date_types/unique:name; database/important_date_types/column:is_default',
@@ -560,6 +591,9 @@ export default class M extends Migration<Start, End> {
           ],
         },
         schemaColumnNames: ['id', 'name'],
+        copyExpressions: {
+          user_id: "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')",
+        },
         indexes: [{ name: 'relation_types_user_id_idx_6c952402', columns: ['user_id'] }],
         summary:
           'Recreates table relation_types to apply schema changes: database/relation_types/column:user_id; database/relation_types/foreign-key:user_id->.users(id); database/relation_types/unique:user_id,name; database/relation_types/unique:name; database/relation_types/column:is_default',

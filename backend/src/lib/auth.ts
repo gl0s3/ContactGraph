@@ -5,18 +5,14 @@ import { SignJWT, jwtVerify } from "jose";
 
 import { db } from "../../prisma/db";
 import { hashPassword, verifyPassword } from "./password";
+import { EMAIL_TYPE, PHONE_TYPE } from "./types";
 
 // ==================== CONFIGURATION ====================
 
 const JWT_SECRET_VALUE = process.env.JWT_SECRET;
 
-if (
-  !JWT_SECRET_VALUE ||
-  Buffer.byteLength(JWT_SECRET_VALUE) < 32
-) {
-  throw new Error(
-    "JWT_SECRET отсутствует или слишком короткий",
-  );
+if (!JWT_SECRET_VALUE || Buffer.byteLength(JWT_SECRET_VALUE) < 32) {
+  throw new Error("JWT_SECRET отсутствует или слишком короткий");
 }
 
 const JWT_SECRET = new TextEncoder().encode(JWT_SECRET_VALUE);
@@ -27,8 +23,7 @@ const JWT_AUDIENCE = "contactgraph-api";
 const TOKEN_EXPIRES_IN = "1h";
 const TOKEN_EXPIRES_SECONDS = 3600;
 
-const LEGACY_IMPORT_EMAIL =
-  "legacy-import@contactgraph.invalid";
+const LEGACY_IMPORT_EMAIL = "legacy-import@contactgraph.invalid";
 
 // ==================== ERRORS ====================
 
@@ -66,11 +61,7 @@ async function createToken(userId: number): Promise<string> {
 // ==================== REGISTER ====================
 
 export async function registerUser(body: unknown) {
-  if (
-    typeof body !== "object" ||
-    body === null ||
-    Array.isArray(body)
-  ) {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw new AuthError(400, "Некорректные данные");
   }
 
@@ -78,15 +69,8 @@ export async function registerUser(body: unknown) {
 
   const { name, email, password } = data;
 
-  if (
-    typeof name !== "string" ||
-    name.trim().length === 0 ||
-    name.trim().length > 80
-  ) {
-    throw new AuthError(
-      400,
-      "Имя обязательно и должно содержать не более 80 символов",
-    );
+  if (typeof name !== "string" || name.trim().length === 0 || name.trim().length > 80) {
+    throw new AuthError(400, "Имя обязательно и должно содержать не более 80 символов");
   }
 
   if (
@@ -99,13 +83,11 @@ export async function registerUser(body: unknown) {
 
   if (
     typeof password !== "string" ||
+    !password.trim() ||
     password.length < 8 ||
     Buffer.byteLength(password, "utf8") > 128
   ) {
-    throw new AuthError(
-      400,
-      "Пароль должен содержать не менее 8 символов",
-    );
+    throw new AuthError(400, "Пароль должен содержать не менее 8 символов");
   }
 
   const normalizedName = name.trim();
@@ -119,43 +101,36 @@ export async function registerUser(body: unknown) {
 
   // Создаём пользователя внутри транзакции.
   const user = await db.transaction(async (tx) => {
-    const existingUser = await tx.orm.User
-      .where({ email: normalizedEmail })
-      .first();
+    const existingUser = await tx.orm.User.where({ email: normalizedEmail }).first();
 
     if (existingUser) {
-      throw new AuthError(
-        409,
-        "Пользователь с таким email уже существует",
-      );
+      throw new AuthError(409, "Пользователь с таким email уже существует");
     }
 
-    // При первой регистрации присваиваем существующие
-    // импортированные данные настоящему пользователю.
-    const legacyUser = await tx.orm.User
-      .where({ email: LEGACY_IMPORT_EMAIL })
-      .first();
-
-    if (legacyUser) {
-      return await tx.orm.User
-        .where({ id: legacyUser.id })
-        .update({
-          name: normalizedName,
-          email: normalizedEmail,
-          passwordHash,
-        });
-    }
-
-    return await tx.orm.User.create({
+    const created = await tx.orm.User.create({
       name: normalizedName,
       email: normalizedEmail,
       passwordHash,
     });
-  });
+    if (!created) throw new Error("Не удалось создать пользователя");
 
-if (!user) {
-  throw new Error("Не удалось создать или получить пользователя");
-}
+    const userId = created.id;
+    const isDefault = 1;
+    await tx.orm.ContactMethodType.createAll(
+      [PHONE_TYPE, EMAIL_TYPE].map((name) => ({ name, userId, isDefault })),
+    );
+    await tx.orm.CategoryType.createAll([
+      { name: "Семья", color: "#e64980", userId, isDefault },
+      { name: "Друзья", color: "#228be6", userId, isDefault },
+      { name: "Работа", color: "#2f9e44", userId, isDefault },
+      { name: "Учёба", color: "#51cf66", userId, isDefault },
+    ]);
+    await tx.orm.RelationType.createAll(
+      ["Родственник", "Друг", "Коллега"].map((name) => ({ name, userId, isDefault })),
+    );
+    await tx.orm.ImportantDateType.create({ name: "День рождения", userId, isDefault });
+    return created;
+  });
 
   const token = await createToken(user.id);
 
@@ -174,11 +149,7 @@ if (!user) {
 // ==================== LOGIN ====================
 
 export async function loginUser(body: unknown) {
-  if (
-    typeof body !== "object" ||
-    body === null ||
-    Array.isArray(body)
-  ) {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw new AuthError(400, "Некорректные данные");
   }
 
@@ -190,16 +161,18 @@ export async function loginUser(body: unknown) {
     typeof email !== "string" ||
     typeof password !== "string" ||
     email.length > 254 ||
-    password.length > 128
+    Buffer.byteLength(password, "utf8") > 128
   ) {
     throw new AuthError(400, "Некорректные данные");
   }
 
   const normalizedEmail = email.trim().toLowerCase();
 
-  const user = await db.orm.User
-    .where({ email: normalizedEmail })
-    .first();
+  if (normalizedEmail === LEGACY_IMPORT_EMAIL) {
+    throw new AuthError(401, "Неверный email или пароль");
+  }
+
+  const user = await db.orm.User.where({ email: normalizedEmail }).first();
 
   // Не сообщаем, существует ли такой email.
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
@@ -222,11 +195,7 @@ export async function loginUser(body: unknown) {
 
 // ==================== AUTH MIDDLEWARE ====================
 
-export const authenticateToken: RequestHandler = async (
-  req,
-  res,
-  next,
-) => {
+export const authenticateToken: RequestHandler = async (req, res, next) => {
   const authorization = req.headers.authorization;
 
   if (!authorization) {
@@ -237,11 +206,7 @@ export const authenticateToken: RequestHandler = async (
 
   const parts = authorization.trim().split(/\s+/);
 
-  if (
-    parts.length !== 2 ||
-    parts[0] !== "Bearer" ||
-    !parts[1]
-  ) {
+  if (parts.length !== 2 || parts[0] !== "Bearer" || !parts[1]) {
     return res.status(401).json({
       error: "Некорректный формат токена",
     });
@@ -250,15 +215,11 @@ export const authenticateToken: RequestHandler = async (
   let userId: number;
 
   try {
-    const { payload } = await jwtVerify(
-      parts[1],
-      JWT_SECRET,
-      {
-        algorithms: ["HS256"],
-        issuer: JWT_ISSUER,
-        audience: JWT_AUDIENCE,
-      },
-    );
+    const { payload } = await jwtVerify(parts[1], JWT_SECRET, {
+      algorithms: ["HS256"],
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    });
 
     userId = Number(payload.sub);
 
@@ -272,9 +233,7 @@ export const authenticateToken: RequestHandler = async (
   }
 
   try {
-    const user = await db.orm.User
-      .where({ id: userId })
-      .first();
+    const user = await db.orm.User.where({ id: userId }).first();
 
     if (!user) {
       return res.status(401).json({
@@ -294,3 +253,6 @@ export const authenticateToken: RequestHandler = async (
     next(error);
   }
 };
+export async function deleteAccount(userId: number) {
+  await db.orm.User.where({ id: userId }).deleteAndCount();
+}
