@@ -9,6 +9,7 @@ import {
   type Contact,
   type ContactFormValues,
 } from "@/entities/contact";
+import { fetchCategories, type Category } from "@/entities/category";
 
 export function useContactsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -19,6 +20,20 @@ export function useContactsPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formValues, setFormValues] = useState<ContactFormValues>(emptyContactFormValues);
   const [formKey, setFormKey] = useState(0);
+
+  const [categories, setCategories] = useState<Category[]>([]);
+
+  const loadCategories = useCallback(async () => {
+    try {
+      setCategories(await fetchCategories());
+    } catch (err) {
+      console.error("Ошибка загрузки категорий:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCategories();
+  }, [loadCategories]);
 
   const requestContacts = useCallback(
     () =>
@@ -68,6 +83,7 @@ export function useContactsPage() {
         }
         resetForm();
         await loadContacts();
+        await loadCategories();
       } catch (err) {
         console.error("Ошибка сохранения:", err);
         setError("Не удалось сохранить контакт");
@@ -101,6 +117,7 @@ export function useContactsPage() {
     editingId,
     formValues,
     formKey,
+    categories,
     loadContacts,
     startEditing,
     cancelEditing: resetForm,

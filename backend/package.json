@@ -5,7 +5,8 @@
     "@prisma/orm-family-sql": "^8.0.0-rc.24",
     "@prisma/orm-framework": "^8.0.0-rc.24",
     "@prisma/orm-sqlite": "^8.0.0-rc.24",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "jose": "^6.3.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

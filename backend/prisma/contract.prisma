@@ -1,169 +1,202 @@
-// use prisma-8
-model User {
-  id                 Int                 @id @default(autoincrement())
-  name               String
-  email              String              @unique
-  passwordHash       String              @map("password_hash")
-  avatarUrl          String?             @map("avatar_url")
+import { or } from "@prisma/orm-sqlite/orm-client";
+import { db } from "../../prisma/db";
 
-  contacts           Contact[]
-  categoryTypes      CategoryType[]
-  contactMethodTypes ContactMethodType[]
-  importantDateTypes ImportantDateType[]
-  relationTypes      RelationType[]
-
-  createdAt          DateTime            @default(now()) @map("created_at")
-  updatedAt          DateTime            @onCreate(now()) @onUpdate(now())
-
-  @@map("users")
+export class ResourceNotFoundError extends Error {
+  constructor() {
+    super("Запись не найдена");
+    this.name = "ResourceNotFoundError";
+  }
 }
 
-model Contact {
-  id             Int             @id @default(autoincrement())
-  name           String
+const PHONE_TYPE = "phone";
 
-  userId         Int             @map("user_id")
+const DEFAULT_CATEGORIES = [
+  { name: "семья", color: "#ff6b6b" },
+  { name: "работа", color: "#4dabf7" },
+  { name: "учёба", color: "#51cf66" },
+];
 
-  secondName     String?         @map("second_name")
-  lastName       String?         @map("last_name")
+// ==================== CONTACTS ====================
 
-  address        String?
-  notes          String?
-
-  contactMethods ContactMethod[]
-  importantDate  ImportantDate[]
-  categories     Category[]
-
-  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  relation1      Relation[]      @relation("Contact1")
-  relation2      Relation[]      @relation("Contact2")
-
-  createdAt      DateTime        @default(now()) @map("created_at")
-  updatedAt      DateTime        @onCreate(now()) @onUpdate(now())
-
-  @@index([userId])
-  @@map("contacts")
+interface ContactData {
+  name: string;
+  secondName?: string | null;
+  lastName?: string | null;
+  address?: string | null;
+  notes?: string | null;
 }
 
-model CategoryType {
-  id         Int        @id @default(autoincrement())
-  name       String
-  color      String     @default("#228be6")
-  isDefault  Int        @default(0) @map("is_default")
-
-  userId     Int        @map("user_id")
-
-  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  categories Category[]
-
-  @@unique([userId, name])
-  @@index([userId])
-  @@map("category_types")
+interface ContactInput extends Partial<ContactData> {
+  phone?: string;
+  categoryIds?: number[];
 }
 
-model Category {
-  id         Int          @id @default(autoincrement())
+// userId всегда берётся из JWT, а не из тела запроса
+export async function createContact(userId: number, data: ContactInput) {
+  const { phone, categoryIds, ...contactData } = data;
 
-  categoryId Int          @map("category_id")
-  contactId  Int          @map("contact_id")
+  const contact = await db.orm.Contact.create({
+    ...contactData,
+    name: contactData.name ?? "",
+    userId,
+  });
 
-  contact    Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  category   CategoryType @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  if (phone?.trim()) await savePhone(contact.id, userId, phone);
+  if (categoryIds) await saveCategories(contact.id, userId, categoryIds);
 
-  @@unique([categoryId, contactId])
-  @@index([contactId])
-  @@map("categories")
+  return contact;
 }
 
-model ContactMethodType {
-  id            Int             @id @default(autoincrement())
-  name          String
-  isDefault     Int             @default(0) @map("is_default")
+// Контакты пользователя с полями phone и categoryIds
+export async function getAllContacts(userId: number) {
+  const contacts = await db.orm.Contact.where({ userId })
+    .include("categories", (categories) => categories.include("category"))
+    .include("contactMethods", (methods) => methods.include("type"))
+    .orderBy((contact) => contact.name.asc())
+    .all();
 
-  userId        Int             @map("user_id")
-
-  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  contactMethod ContactMethod[]
-
-  @@index([userId])
-  @@unique([userId, name])
-  @@map("contact_method_types")
+  return contacts.map((contact) => ({
+    ...contact,
+    phone: contact.contactMethods?.find((m) => m.type?.name === PHONE_TYPE)?.value ?? "",
+    categoryIds: (contact.categories ?? []).map((link) => link.categoryId),
+  }));
 }
 
-model ContactMethod {
-  id        Int               @id @default(autoincrement())
-  contactId Int               @map("contact_id")
-  typeId    Int               @map("type_id")
-  value     String
+export async function updateContact(id: number, userId: number, data: ContactInput) {
+  const contact = await db.orm.Contact.where({ id, userId }).first();
+  if (!contact) return null;
 
-  contact   Contact           @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  type      ContactMethodType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  const { phone, categoryIds, ...contactData } = data;
 
-  @@index([contactId])
-  @@index([typeId])
-  @@map("contact_methods")
+  if (Object.keys(contactData).length > 0) {
+    await db.orm.Contact.where({ id, userId }).update(contactData);
+  }
+
+  if (phone !== undefined) await savePhone(id, userId, phone);
+  if (categoryIds !== undefined) await saveCategories(id, userId, categoryIds);
+
+  return await db.orm.Contact.where({ id, userId }).first();
 }
 
-model ImportantDateType {
-  id        Int             @id @default(autoincrement())
-  name      String
-  isDefault Int             @default(0) @map("is_default")
+export async function deleteContact(id: number, userId: number) {
+  return await db.transaction(async (tx) => {
+    const contact = await tx.orm.Contact.where({ id, userId }).first();
+    if (!contact) return null;
 
-  userId    Int             @map("user_id")
+    await tx.orm.Relation.where((relation) =>
+      or(relation.id1.eq(id), relation.id2.eq(id)),
+    ).deleteAndCount();
 
-  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  date      ImportantDate[]
+    await tx.orm.ContactMethod.where({ contactId: id }).delete();
+    await tx.orm.Category.where({ contactId: id }).delete();
+    await tx.orm.Contact.where({ id, userId }).delete();
 
-  @@index([userId])
-  @@unique([userId, name])
-  @@map("important_date_types")
+    return contact;
+  });
 }
 
-model ImportantDate {
-  id        Int               @id @default(autoincrement())
-  contactId Int               @map("contact_id")
-  typeId    Int               @map("type_id")
-  value     DateTime
-  notes     String?
+// ==================== CATEGORIES ====================
 
-  contact   Contact           @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  type      ImportantDateType @relation(fields: [typeId], references: [id], onDelete: Cascade)
-
-  @@index([contactId])
-  @@index([typeId])
-  @@map("important_dates")
+// Создаёт стартовые категории для пользователя, если их ещё нет.
+// Вызывай при регистрации пользователя.
+export async function ensureDefaultCategories(userId: number) {
+  for (const category of DEFAULT_CATEGORIES) {
+    const existing = await db.orm.CategoryType.where({ userId, name: category.name }).first();
+    if (!existing) {
+      await db.orm.CategoryType.create({ ...category, userId, isDefault: 1 });
+    }
+  }
 }
 
-model RelationType {
-  id        Int        @id @default(autoincrement())
-  name      String
-  isDefault Int        @default(0) @map("is_default")
-
-  userId    Int        @map("user_id")
-
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  relations Relation[]
-
-  @@index([userId])
-  @@unique([userId, name])
-  @@map("relation_types")
+export async function getAllCategories(userId: number) {
+  return await db.orm.CategoryType.where({ userId }).all();
 }
 
-model Relation {
-  id1       Int
-  id2       Int
-  typeId    Int          @map("type_id")
+export async function createCategory(userId: number, data: { name: string; color: string }) {
+  return await db.orm.CategoryType.create({ ...data, userId });
+}
 
-  contact2  Contact      @relation("Contact1", fields: [id1], references: [id], onDelete: Cascade)
-  contact1  Contact      @relation("Contact2", fields: [id2], references: [id], onDelete: Cascade)
-  type      RelationType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+// ==================== RELATIONS ====================
 
-  createdAt DateTime     @default(now()) @map("created_at")
-  updatedAt DateTime     @onCreate(now()) @onUpdate(now())
+interface RelationData {
+  id1: number;
+  id2: number;
+  typeId: number;
+}
 
-  @@id([id1, id2, typeId])
-  @@index([typeId])
-  @@index([id1])
-  @@index([id2])
-  @@map("relations")
+async function checkRelationOwnership(userId: number, data: RelationData) {
+  const [contact1, contact2, type] = await Promise.all([
+    db.orm.Contact.where({ id: data.id1, userId }).first(),
+    db.orm.Contact.where({ id: data.id2, userId }).first(),
+    db.orm.RelationType.where({ id: data.typeId, userId }).first(),
+  ]);
+
+  if (!contact1 || !contact2 || !type) {
+    throw new ResourceNotFoundError();
+  }
+}
+
+export async function getAllRelations(userId: number) {
+  const [contacts, relationTypes, relations] = await Promise.all([
+    db.orm.Contact.where({ userId }).all(),
+    db.orm.RelationType.where({ userId }).all(),
+    db.orm.Relation.include("type").all(),
+  ]);
+
+  const contactIds = new Set(contacts.map((c) => c.id));
+  const typeIds = new Set(relationTypes.map((t) => t.id));
+
+  return relations.filter(
+    (r) => contactIds.has(r.id1) && contactIds.has(r.id2) && typeIds.has(r.typeId),
+  );
+}
+
+export async function createRelation(userId: number, data: RelationData) {
+  await checkRelationOwnership(userId, data);
+  return await db.orm.Relation.create(data);
+}
+
+export async function createBidirectionalRelation(userId: number, data: RelationData) {
+  await checkRelationOwnership(userId, data);
+
+  const { id1, id2, typeId } = data;
+
+  return await db.orm.Relation.createAll([data, { id1: id2, id2: id1, typeId }], {
+    onConflict: "skip",
+    conflictOn: ["id1", "id2", "typeId"],
+  });
+}
+
+// ==================== HELPERS ====================
+
+// Тип телефона пользователя (создаётся при первом сохранении)
+async function getPhoneTypeId(userId: number): Promise<number> {
+  const existing = await db.orm.ContactMethodType.where({ userId, name: PHONE_TYPE }).first();
+  if (existing) return existing.id;
+
+  const created = await db.orm.ContactMethodType.create({ name: PHONE_TYPE, userId });
+  return created.id;
+}
+
+async function savePhone(contactId: number, userId: number, phone: string) {
+  const typeId = await getPhoneTypeId(userId);
+
+  await db.orm.ContactMethod.where({ contactId, typeId }).delete();
+
+  if (phone.trim()) {
+    await db.orm.ContactMethod.create({ contactId, typeId, value: phone.trim() });
+  }
+}
+
+// Заменяет категории контакта; чужие категории пропускаются
+async function saveCategories(contactId: number, userId: number, categoryIds: number[]) {
+  const owned = await db.orm.CategoryType.where({ userId }).all();
+  const ownedIds = new Set(owned.map((c) => c.id));
+  const allowed = categoryIds.filter((id) => ownedIds.has(id));
+
+  await db.orm.Category.where({ contactId }).delete();
+
+  for (const categoryId of allowed) {
+    await db.orm.Category.create({ contactId, categoryId });
+  }
 }

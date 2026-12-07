@@ -2,6 +2,7 @@ import { useState, type ClipboardEvent } from "react";
 import {
   Button,
   Group,
+  MultiSelect,
   Paper,
   PhoneInput,
   SimpleGrid,
@@ -11,6 +12,7 @@ import {
   type PhoneInputCountryData,
 } from "@mantine/core";
 import { isEmail, useForm } from "@mantine/form";
+import { createCategory, randomCategoryColor, type Category } from "@/entities/category";
 import { CheckIcon } from "@phosphor-icons/react";
 import { getCountryCallingCode, type CountryCode } from "libphonenumber-js/max";
 import type { ContactFormValues } from "@/entities/contact";
@@ -18,6 +20,7 @@ import { getDefaultCountry, normalizePhone, parsePhone } from "../model/phone";
 
 interface ContactFormProps {
   initialValues: ContactFormValues;
+  categories: Category[];
   isEditing: boolean;
   saving: boolean;
   onSubmit: (values: ContactFormValues) => void;
@@ -52,6 +55,7 @@ function resolveCountry(value: string) {
 
 export function ContactForm({
   initialValues,
+  categories,
   isEditing,
   saving,
   onSubmit,
@@ -81,7 +85,7 @@ export function ContactForm({
       email: (value) => (value.trim() ? validateEmail(value.trim()) : null),
     },
   });
-
+  const [newNames, setNewNames] = useState<string[]>([]);
   const phone = form.values.phone;
   const phoneIsValid = normalizePhone(phone.number, phone.country);
   const phoneInput = form.getInputProps("phone");
@@ -105,21 +109,36 @@ export function ContactForm({
     }
   }
 
+  async function handleSubmit({ phone, ...values }: typeof form.values) {
+    if (saving) return;
+
+    const normalized = normalizePhone(phone.number, phone.country);
+    if (!normalized) return;
+
+    const categoryIds: string[] = [];
+    for (const value of values.categoryIds) {
+      if (value.startsWith("new:")) {
+        const created = await createCategory(value.slice(4), randomCategoryColor());
+        categoryIds.push(String(created.id));
+      } else {
+        categoryIds.push(value);
+      }
+    }
+
+    onSubmit({
+      ...values,
+      phone: normalized,
+      email: values.email.trim(),
+      categoryIds,
+    });
+  }
   return (
     <Paper withBorder shadow="xs" radius="md" p="lg" mb="lg">
       <Title order={2} size="h4" mb="md">
         {isEditing ? "Редактировать контакт" : "Добавить контакт"}
       </Title>
 
-      <form
-        noValidate
-        onSubmit={form.onSubmit(({ phone, ...values }) => {
-          const normalized = normalizePhone(phone.number, phone.country);
-          if (!saving && normalized) {
-            onSubmit({ ...values, phone: normalized, email: values.email.trim() });
-          }
-        })}
-      >
+      <form noValidate onSubmit={form.onSubmit(handleSubmit)}>
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <TextInput
             label="Имя"
@@ -185,6 +204,24 @@ export function ContactForm({
             {...form.getInputProps("email")}
           />
           <TextInput placeholder="Заметки" aria-label="Заметки" {...form.getInputProps("notes")} />
+          <MultiSelect
+            label="Категории"
+            placeholder="Выбери или создай категорию"
+            searchable
+            data={[
+              ...categories.map((c) => ({ value: String(c.id), label: c.name })),
+              ...newNames.map((name) => ({ value: `new:${name}`, label: name })),
+            ]}
+            onCreate={(query) => {
+              const name = query.trim();
+              const existing = categories.find((c) => c.name.toLowerCase() === name.toLowerCase());
+              if (existing) return { value: String(existing.id), label: existing.name };
+
+              setNewNames((prev) => (prev.includes(name) ? prev : [...prev, name]));
+              return { value: `new:${name}`, label: name };
+            }}
+            {...form.getInputProps("categoryIds")}
+          />
         </SimpleGrid>
 
         <Group mt="md">
