@@ -1,3 +1,4 @@
+import "dotenv/config";
 import sqlite from "@prisma/orm-sqlite/runtime";
 import { contractFromJson } from "@prisma/orm-sqlite/static";
 import type { Contract } from "./contract.d";
@@ -7,5 +8,5 @@ export const contract = contractFromJson<Contract>(contractJson);
 
 export const db = sqlite({
   contract,
-  path: "./contacts.db",
+  path: process.env.CONTACTGRAPH_DB_PATH || "./contacts.db",
 });

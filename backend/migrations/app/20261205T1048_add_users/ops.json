@@ -1,0 +1,1324 @@
+[
+  {
+    "id": "table.categories",
+    "label": "Create table categories",
+    "summary": "Creates table categories with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "categories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"categories\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "categories"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"categories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"categories\"",
+        "sql": "CREATE TABLE \"categories\" (\n  \"category_id\" INTEGER NOT NULL,\n  \"contact_id\" INTEGER NOT NULL,\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  UNIQUE (\"category_id\", \"contact_id\"),\n  FOREIGN KEY (\"contact_id\") REFERENCES \"contacts\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"category_id\") REFERENCES \"category_types\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"categories\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "categories"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"categories\""
+        }
+      },
+      {
+        "description": "verify table \"categories\" has exactly its columns",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('categories')) = 3 AND (SELECT COUNT(*) FROM pragma_table_info('categories') WHERE (name, LOWER(type), \"notnull\", pk) IN (VALUES ('category_id', 'integer', 1, 0), ('contact_id', 'integer', 1, 0), ('id', 'integer', 0, 1))) = 3"
+      }
+    ]
+  },
+  {
+    "id": "index.categories.categories_category_id_idx_da7213d4",
+    "label": "Create index categories_category_id_idx_da7213d4 on categories",
+    "summary": "Creates index categories_category_id_idx_da7213d4 on categories",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "categories_category_id_idx_da7213d4",
+        "table": "categories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"categories_category_id_idx_da7213d4\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "categories_category_id_idx_da7213d4"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"categories_category_id_idx_da7213d4\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"categories_category_id_idx_da7213d4\"",
+        "sql": "CREATE INDEX \"categories_category_id_idx_da7213d4\" ON \"categories\" (\"category_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"categories_category_id_idx_da7213d4\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "categories_category_id_idx_da7213d4"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"categories_category_id_idx_da7213d4\""
+        }
+      },
+      {
+        "description": "verify index \"categories_category_id_idx_da7213d4\" on \"categories\" covers (category_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('categories') WHERE name = 'categories_category_id_idx_da7213d4' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM pragma_index_info('categories_category_id_idx_da7213d4')) = 1 AND (SELECT COUNT(*) FROM pragma_index_info('categories_category_id_idx_da7213d4') WHERE (seqno, name) IN (VALUES (0, 'category_id'))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.categories.categories_contact_id_idx_f6f6ad79",
+    "label": "Create index categories_contact_id_idx_f6f6ad79 on categories",
+    "summary": "Creates index categories_contact_id_idx_f6f6ad79 on categories",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "categories_contact_id_idx_f6f6ad79",
+        "table": "categories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"categories_contact_id_idx_f6f6ad79\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "categories_contact_id_idx_f6f6ad79"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"categories_contact_id_idx_f6f6ad79\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"categories_contact_id_idx_f6f6ad79\"",
+        "sql": "CREATE INDEX \"categories_contact_id_idx_f6f6ad79\" ON \"categories\" (\"contact_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"categories_contact_id_idx_f6f6ad79\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "categories_contact_id_idx_f6f6ad79"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"categories_contact_id_idx_f6f6ad79\""
+        }
+      },
+      {
+        "description": "verify index \"categories_contact_id_idx_f6f6ad79\" on \"categories\" covers (contact_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('categories') WHERE name = 'categories_contact_id_idx_f6f6ad79' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM pragma_index_info('categories_contact_id_idx_f6f6ad79')) = 1 AND (SELECT COUNT(*) FROM pragma_index_info('categories_contact_id_idx_f6f6ad79') WHERE (seqno, name) IN (VALUES (0, 'contact_id'))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "data_migration.reserve-legacy-dictionary-owner",
+    "label": "Keep existing dictionaries under a reserved account",
+    "summary": "Create a non-login owner for imported dictionaries",
+    "operationClass": "data",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "users"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create a non-login owner for imported dictionaries",
+        "sql": "INSERT INTO users (name, email, password_hash, created_at, \"updatedAt\")\n          SELECT 'Импортированные данные', 'legacy-import@contactgraph.invalid', 'disabled',\n                 datetime('now'), datetime('now')\n          WHERE EXISTS (SELECT 1 FROM category_types UNION ALL SELECT 1 FROM contact_method_types\n                        UNION ALL SELECT 1 FROM important_date_types UNION ALL SELECT 1 FROM relation_types)\n          ON CONFLICT(email) DO NOTHING"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "recreateTable.category_types",
+    "label": "Recreate table category_types",
+    "summary": "Recreates table category_types to apply schema changes: database/category_types/column:user_id; database/category_types/foreign-key:user_id->.users(id); database/category_types/unique:user_id,name; database/category_types/unique:name; database/category_types/column:color; database/category_types/column:is_default",
+    "operationClass": "widening",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "category_types"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"category_types\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "category_types"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"category_types\""
+        }
+      },
+      {
+        "description": "ensure temp table \"_prisma_new_category_types\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_category_types"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_category_types\""
+        }
+      },
+      {
+        "description": "ensure table \"category_types\" has exactly the columns the rebuild copies or leaves out (id, name)",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('category_types')) = 2 AND (SELECT COUNT(*) FROM pragma_table_info('category_types') WHERE name IN ('id', 'name')) = 2"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create new table \"_prisma_new_category_types\" with desired schema",
+        "sql": "CREATE TABLE \"_prisma_new_category_types\" (\n  \"color\" TEXT DEFAULT '#228be6' NOT NULL,\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"is_default\" INTEGER DEFAULT 0 NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  UNIQUE (\"user_id\", \"name\"),\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)"
+      },
+      {
+        "description": "copy data from \"category_types\" to \"_prisma_new_category_types\"",
+        "sql": "INSERT INTO \"_prisma_new_category_types\" (\"id\", \"name\", \"user_id\") SELECT \"id\", \"name\", (SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid') FROM \"category_types\"",
+        "meta": {
+          "conversionCopy": {
+            "table": "category_types",
+            "expressions": {
+              "user_id": "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')"
+            }
+          }
+        }
+      },
+      {
+        "description": "drop old table \"category_types\"",
+        "sql": "DROP TABLE \"category_types\""
+      },
+      {
+        "description": "rename \"_prisma_new_category_types\" to \"category_types\"",
+        "sql": "ALTER TABLE \"_prisma_new_category_types\" RENAME TO \"category_types\""
+      },
+      {
+        "description": "recreate index \"category_types_user_id_idx_6c952402\" on \"category_types\"",
+        "sql": "CREATE INDEX \"category_types_user_id_idx_6c952402\" ON \"category_types\" (\"user_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"category_types\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "category_types"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"category_types\""
+        }
+      },
+      {
+        "description": "verify temp table \"_prisma_new_category_types\" is gone",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_category_types"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_category_types\""
+        }
+      },
+      {
+        "description": "verify \"category_types\" is stored as the rebuilt table",
+        "sql": "SELECT (SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'category_types') = 'CREATE TABLE \"category_types\" (\n  \"color\" TEXT DEFAULT ''#228be6'' NOT NULL,\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"is_default\" INTEGER DEFAULT 0 NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  UNIQUE (\"user_id\", \"name\"),\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)'"
+      },
+      {
+        "description": "verify \"user_id\" nullability on \"category_types\"",
+        "sql": "SELECT COUNT(*) > 0 FROM pragma_table_info('category_types') WHERE name = 'user_id' AND \"notnull\" = 1",
+        "meta": {
+          "requiredColumn": {
+            "table": "category_types",
+            "column": "user_id",
+            "reason": "newField"
+          }
+        }
+      },
+      {
+        "description": "verify \"color\" nullability on \"category_types\"",
+        "sql": "SELECT COUNT(*) > 0 FROM pragma_table_info('category_types') WHERE name = 'color' AND \"notnull\" = 1"
+      },
+      {
+        "description": "verify \"is_default\" nullability on \"category_types\"",
+        "sql": "SELECT COUNT(*) > 0 FROM pragma_table_info('category_types') WHERE name = 'is_default' AND \"notnull\" = 1"
+      },
+      {
+        "description": "verify unique constraint (user_id, name) on \"category_types\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('category_types') l WHERE l.\"unique\" = 1 AND (SELECT COUNT(*) FROM pragma_index_info(l.name)) = 2 AND (SELECT COUNT(*) FROM pragma_index_info(l.name) WHERE name IN ('user_id', 'name')) = 2)"
+      },
+      {
+        "description": "verify \"category_types\" has no unique constraint besides the expected ones",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM pragma_index_list('category_types') l WHERE l.origin = 'u' AND NOT (((SELECT COUNT(*) FROM pragma_index_info(l.name)) = 2 AND (SELECT COUNT(*) FROM pragma_index_info(l.name) WHERE name IN ('user_id', 'name')) = 2)))"
+      },
+      {
+        "description": "verify foreign key (user_id) → users(id) on \"category_types\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('category_types') f WHERE f.\"table\" = 'users' AND f.on_delete = 'CASCADE' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('user_id', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify \"category_types\" has exactly 1 foreign keys",
+        "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('category_types')) = 1"
+      },
+      {
+        "description": "verify every value of \"user_id\" on \"category_types\" is stored as INTEGER",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"category_types\" WHERE typeof(\"user_id\") NOT IN ('null', 'integer'))",
+        "meta": {
+          "convertedColumn": {
+            "table": "category_types",
+            "column": "user_id",
+            "by": "conversion"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "recreateTable.contact_method_types",
+    "label": "Recreate table contact_method_types",
+    "summary": "Recreates table contact_method_types to apply schema changes: database/contact_method_types/column:user_id; database/contact_method_types/foreign-key:user_id->.users(id); database/contact_method_types/unique:user_id,name; database/contact_method_types/unique:name; database/contact_method_types/column:is_default",
+    "operationClass": "widening",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "contact_method_types"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"contact_method_types\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "contact_method_types"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"contact_method_types\""
+        }
+      },
+      {
+        "description": "ensure temp table \"_prisma_new_contact_method_types\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_contact_method_types"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_contact_method_types\""
+        }
+      },
+      {
+        "description": "ensure table \"contact_method_types\" has exactly the columns the rebuild copies or leaves out (id, name)",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('contact_method_types')) = 2 AND (SELECT COUNT(*) FROM pragma_table_info('contact_method_types') WHERE name IN ('id', 'name')) = 2"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create new table \"_prisma_new_contact_method_types\" with desired schema",
+        "sql": "CREATE TABLE \"_prisma_new_contact_method_types\" (\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"is_default\" INTEGER DEFAULT 0 NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  UNIQUE (\"user_id\", \"name\"),\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)"
+      },
+      {
+        "description": "copy data from \"contact_method_types\" to \"_prisma_new_contact_method_types\"",
+        "sql": "INSERT INTO \"_prisma_new_contact_method_types\" (\"id\", \"name\", \"user_id\") SELECT \"id\", \"name\", (SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid') FROM \"contact_method_types\"",
+        "meta": {
+          "conversionCopy": {
+            "table": "contact_method_types",
+            "expressions": {
+              "user_id": "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')"
+            }
+          }
+        }
+      },
+      {
+        "description": "drop old table \"contact_method_types\"",
+        "sql": "DROP TABLE \"contact_method_types\""
+      },
+      {
+        "description": "rename \"_prisma_new_contact_method_types\" to \"contact_method_types\"",
+        "sql": "ALTER TABLE \"_prisma_new_contact_method_types\" RENAME TO \"contact_method_types\""
+      },
+      {
+        "description": "recreate index \"contact_method_types_user_id_idx_6c952402\" on \"contact_method_types\"",
+        "sql": "CREATE INDEX \"contact_method_types_user_id_idx_6c952402\" ON \"contact_method_types\" (\"user_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"contact_method_types\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "contact_method_types"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"contact_method_types\""
+        }
+      },
+      {
+        "description": "verify temp table \"_prisma_new_contact_method_types\" is gone",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_contact_method_types"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_contact_method_types\""
+        }
+      },
+      {
+        "description": "verify \"contact_method_types\" is stored as the rebuilt table",
+        "sql": "SELECT (SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'contact_method_types') = 'CREATE TABLE \"contact_method_types\" (\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"is_default\" INTEGER DEFAULT 0 NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  UNIQUE (\"user_id\", \"name\"),\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)'"
+      },
+      {
+        "description": "verify \"user_id\" nullability on \"contact_method_types\"",
+        "sql": "SELECT COUNT(*) > 0 FROM pragma_table_info('contact_method_types') WHERE name = 'user_id' AND \"notnull\" = 1",
+        "meta": {
+          "requiredColumn": {
+            "table": "contact_method_types",
+            "column": "user_id",
+            "reason": "newField"
+          }
+        }
+      },
+      {
+        "description": "verify \"is_default\" nullability on \"contact_method_types\"",
+        "sql": "SELECT COUNT(*) > 0 FROM pragma_table_info('contact_method_types') WHERE name = 'is_default' AND \"notnull\" = 1"
+      },
+      {
+        "description": "verify unique constraint (user_id, name) on \"contact_method_types\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('contact_method_types') l WHERE l.\"unique\" = 1 AND (SELECT COUNT(*) FROM pragma_index_info(l.name)) = 2 AND (SELECT COUNT(*) FROM pragma_index_info(l.name) WHERE name IN ('user_id', 'name')) = 2)"
+      },
+      {
+        "description": "verify \"contact_method_types\" has no unique constraint besides the expected ones",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM pragma_index_list('contact_method_types') l WHERE l.origin = 'u' AND NOT (((SELECT COUNT(*) FROM pragma_index_info(l.name)) = 2 AND (SELECT COUNT(*) FROM pragma_index_info(l.name) WHERE name IN ('user_id', 'name')) = 2)))"
+      },
+      {
+        "description": "verify foreign key (user_id) → users(id) on \"contact_method_types\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('contact_method_types') f WHERE f.\"table\" = 'users' AND f.on_delete = 'CASCADE' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('user_id', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify \"contact_method_types\" has exactly 1 foreign keys",
+        "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('contact_method_types')) = 1"
+      },
+      {
+        "description": "verify every value of \"user_id\" on \"contact_method_types\" is stored as INTEGER",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"contact_method_types\" WHERE typeof(\"user_id\") NOT IN ('null', 'integer'))",
+        "meta": {
+          "convertedColumn": {
+            "table": "contact_method_types",
+            "column": "user_id",
+            "by": "conversion"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "recreateTable.contact_methods",
+    "label": "Recreate table contact_methods",
+    "summary": "Recreates table contact_methods to apply schema changes: database/contact_methods/foreign-key:contact_id->.contacts(id); database/contact_methods/foreign-key:type_id->.contact_method_types(id)",
+    "operationClass": "widening",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "contact_methods"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"contact_methods\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "contact_methods"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"contact_methods\""
+        }
+      },
+      {
+        "description": "ensure temp table \"_prisma_new_contact_methods\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_contact_methods"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_contact_methods\""
+        }
+      },
+      {
+        "description": "ensure table \"contact_methods\" has exactly the columns the rebuild copies or leaves out (contact_id, id, type_id, value)",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('contact_methods')) = 4 AND (SELECT COUNT(*) FROM pragma_table_info('contact_methods') WHERE name IN ('contact_id', 'id', 'type_id', 'value')) = 4"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create new table \"_prisma_new_contact_methods\" with desired schema",
+        "sql": "CREATE TABLE \"_prisma_new_contact_methods\" (\n  \"contact_id\" INTEGER NOT NULL,\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"type_id\" INTEGER NOT NULL,\n  \"value\" TEXT NOT NULL,\n  FOREIGN KEY (\"contact_id\") REFERENCES \"contacts\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"type_id\") REFERENCES \"contact_method_types\" (\"id\") ON DELETE CASCADE\n)"
+      },
+      {
+        "description": "copy data from \"contact_methods\" to \"_prisma_new_contact_methods\"",
+        "sql": "INSERT INTO \"_prisma_new_contact_methods\" (\"contact_id\", \"id\", \"type_id\", \"value\") SELECT \"contact_id\", \"id\", \"type_id\", \"value\" FROM \"contact_methods\""
+      },
+      {
+        "description": "drop old table \"contact_methods\"",
+        "sql": "DROP TABLE \"contact_methods\""
+      },
+      {
+        "description": "rename \"_prisma_new_contact_methods\" to \"contact_methods\"",
+        "sql": "ALTER TABLE \"_prisma_new_contact_methods\" RENAME TO \"contact_methods\""
+      },
+      {
+        "description": "recreate index \"contact_methods_contact_id_idx_f6f6ad79\" on \"contact_methods\"",
+        "sql": "CREATE INDEX \"contact_methods_contact_id_idx_f6f6ad79\" ON \"contact_methods\" (\"contact_id\")"
+      },
+      {
+        "description": "recreate index \"contact_methods_type_id_idx_907568e1\" on \"contact_methods\"",
+        "sql": "CREATE INDEX \"contact_methods_type_id_idx_907568e1\" ON \"contact_methods\" (\"type_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"contact_methods\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "contact_methods"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"contact_methods\""
+        }
+      },
+      {
+        "description": "verify temp table \"_prisma_new_contact_methods\" is gone",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_contact_methods"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_contact_methods\""
+        }
+      },
+      {
+        "description": "verify \"contact_methods\" is stored as the rebuilt table",
+        "sql": "SELECT (SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'contact_methods') = 'CREATE TABLE \"contact_methods\" (\n  \"contact_id\" INTEGER NOT NULL,\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"type_id\" INTEGER NOT NULL,\n  \"value\" TEXT NOT NULL,\n  FOREIGN KEY (\"contact_id\") REFERENCES \"contacts\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"type_id\") REFERENCES \"contact_method_types\" (\"id\") ON DELETE CASCADE\n)'"
+      },
+      {
+        "description": "verify foreign key (contact_id) → contacts(id) on \"contact_methods\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('contact_methods') f WHERE f.\"table\" = 'contacts' AND f.on_delete = 'CASCADE' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('contact_id', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify foreign key (type_id) → contact_method_types(id) on \"contact_methods\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('contact_methods') f WHERE f.\"table\" = 'contact_method_types' AND f.on_delete = 'CASCADE' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('type_id', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify \"contact_methods\" has exactly 2 foreign keys",
+        "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('contact_methods')) = 2"
+      }
+    ]
+  },
+  {
+    "id": "data_migration.copy-legacy-categories",
+    "label": "Preserve existing category assignments",
+    "summary": "Copy the old category column to the join table",
+    "operationClass": "data",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "categories"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Copy the old category column to the join table",
+        "sql": "INSERT INTO categories (category_id, contact_id)\n          SELECT \"categoryTypeId\", id FROM contacts WHERE \"categoryTypeId\" IS NOT NULL\n          ON CONFLICT(category_id, contact_id) DO NOTHING"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "recreateTable.contacts",
+    "label": "Recreate table contacts",
+    "summary": "Recreates table contacts to apply schema changes: database/contacts/foreign-key:user_id->.users(id); database/contacts/foreign-key:categoryTypeId->.category_types(id)",
+    "operationClass": "destructive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "contacts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"contacts\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "contacts"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"contacts\""
+        }
+      },
+      {
+        "description": "ensure temp table \"_prisma_new_contacts\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_contacts"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_contacts\""
+        }
+      },
+      {
+        "description": "ensure table \"contacts\" has exactly the columns the rebuild copies or leaves out (address, categoryTypeId, created_at, id, last_name, name, notes, second_name, updatedAt, user_id)",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('contacts')) = 10 AND (SELECT COUNT(*) FROM pragma_table_info('contacts') WHERE name IN ('address', 'categoryTypeId', 'created_at', 'id', 'last_name', 'name', 'notes', 'second_name', 'updatedAt', 'user_id')) = 10"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create new table \"_prisma_new_contacts\" with desired schema",
+        "sql": "CREATE TABLE \"_prisma_new_contacts\" (\n  \"address\" TEXT,\n  \"created_at\" TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"last_name\" TEXT,\n  \"name\" TEXT NOT NULL,\n  \"notes\" TEXT,\n  \"second_name\" TEXT,\n  \"updatedAt\" TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)"
+      },
+      {
+        "description": "copy data from \"contacts\" to \"_prisma_new_contacts\"",
+        "sql": "INSERT INTO \"_prisma_new_contacts\" (\"address\", \"created_at\", \"id\", \"last_name\", \"name\", \"notes\", \"second_name\", \"updatedAt\", \"user_id\") SELECT \"address\", \"created_at\", \"id\", \"last_name\", \"name\", \"notes\", \"second_name\", \"updatedAt\", \"user_id\" FROM \"contacts\""
+      },
+      {
+        "description": "drop old table \"contacts\"",
+        "sql": "DROP TABLE \"contacts\""
+      },
+      {
+        "description": "rename \"_prisma_new_contacts\" to \"contacts\"",
+        "sql": "ALTER TABLE \"_prisma_new_contacts\" RENAME TO \"contacts\""
+      },
+      {
+        "description": "recreate index \"contacts_user_id_idx_6c952402\" on \"contacts\"",
+        "sql": "CREATE INDEX \"contacts_user_id_idx_6c952402\" ON \"contacts\" (\"user_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"contacts\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "contacts"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"contacts\""
+        }
+      },
+      {
+        "description": "verify temp table \"_prisma_new_contacts\" is gone",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_contacts"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_contacts\""
+        }
+      },
+      {
+        "description": "verify \"contacts\" is stored as the rebuilt table",
+        "sql": "SELECT (SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'contacts') = 'CREATE TABLE \"contacts\" (\n  \"address\" TEXT,\n  \"created_at\" TEXT DEFAULT (strftime(''%Y-%m-%dT%H:%M:%fZ'',''now'')) NOT NULL,\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"last_name\" TEXT,\n  \"name\" TEXT NOT NULL,\n  \"notes\" TEXT,\n  \"second_name\" TEXT,\n  \"updatedAt\" TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)'"
+      },
+      {
+        "description": "verify foreign key (user_id) → users(id) on \"contacts\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('contacts') f WHERE f.\"table\" = 'users' AND f.on_delete = 'CASCADE' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('user_id', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify \"contacts\" has exactly 1 foreign keys",
+        "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('contacts')) = 1"
+      }
+    ]
+  },
+  {
+    "id": "recreateTable.important_date_types",
+    "label": "Recreate table important_date_types",
+    "summary": "Recreates table important_date_types to apply schema changes: database/important_date_types/column:user_id; database/important_date_types/foreign-key:user_id->.users(id); database/important_date_types/unique:user_id,name; database/important_date_types/unique:name; database/important_date_types/column:is_default",
+    "operationClass": "widening",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "important_date_types"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"important_date_types\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "important_date_types"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"important_date_types\""
+        }
+      },
+      {
+        "description": "ensure temp table \"_prisma_new_important_date_types\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_important_date_types"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_important_date_types\""
+        }
+      },
+      {
+        "description": "ensure table \"important_date_types\" has exactly the columns the rebuild copies or leaves out (id, name)",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('important_date_types')) = 2 AND (SELECT COUNT(*) FROM pragma_table_info('important_date_types') WHERE name IN ('id', 'name')) = 2"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create new table \"_prisma_new_important_date_types\" with desired schema",
+        "sql": "CREATE TABLE \"_prisma_new_important_date_types\" (\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"is_default\" INTEGER DEFAULT 0 NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  UNIQUE (\"user_id\", \"name\"),\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)"
+      },
+      {
+        "description": "copy data from \"important_date_types\" to \"_prisma_new_important_date_types\"",
+        "sql": "INSERT INTO \"_prisma_new_important_date_types\" (\"id\", \"name\", \"user_id\") SELECT \"id\", \"name\", (SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid') FROM \"important_date_types\"",
+        "meta": {
+          "conversionCopy": {
+            "table": "important_date_types",
+            "expressions": {
+              "user_id": "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')"
+            }
+          }
+        }
+      },
+      {
+        "description": "drop old table \"important_date_types\"",
+        "sql": "DROP TABLE \"important_date_types\""
+      },
+      {
+        "description": "rename \"_prisma_new_important_date_types\" to \"important_date_types\"",
+        "sql": "ALTER TABLE \"_prisma_new_important_date_types\" RENAME TO \"important_date_types\""
+      },
+      {
+        "description": "recreate index \"important_date_types_user_id_idx_6c952402\" on \"important_date_types\"",
+        "sql": "CREATE INDEX \"important_date_types_user_id_idx_6c952402\" ON \"important_date_types\" (\"user_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"important_date_types\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "important_date_types"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"important_date_types\""
+        }
+      },
+      {
+        "description": "verify temp table \"_prisma_new_important_date_types\" is gone",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_important_date_types"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_important_date_types\""
+        }
+      },
+      {
+        "description": "verify \"important_date_types\" is stored as the rebuilt table",
+        "sql": "SELECT (SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'important_date_types') = 'CREATE TABLE \"important_date_types\" (\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"is_default\" INTEGER DEFAULT 0 NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  UNIQUE (\"user_id\", \"name\"),\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)'"
+      },
+      {
+        "description": "verify \"user_id\" nullability on \"important_date_types\"",
+        "sql": "SELECT COUNT(*) > 0 FROM pragma_table_info('important_date_types') WHERE name = 'user_id' AND \"notnull\" = 1",
+        "meta": {
+          "requiredColumn": {
+            "table": "important_date_types",
+            "column": "user_id",
+            "reason": "newField"
+          }
+        }
+      },
+      {
+        "description": "verify \"is_default\" nullability on \"important_date_types\"",
+        "sql": "SELECT COUNT(*) > 0 FROM pragma_table_info('important_date_types') WHERE name = 'is_default' AND \"notnull\" = 1"
+      },
+      {
+        "description": "verify unique constraint (user_id, name) on \"important_date_types\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('important_date_types') l WHERE l.\"unique\" = 1 AND (SELECT COUNT(*) FROM pragma_index_info(l.name)) = 2 AND (SELECT COUNT(*) FROM pragma_index_info(l.name) WHERE name IN ('user_id', 'name')) = 2)"
+      },
+      {
+        "description": "verify \"important_date_types\" has no unique constraint besides the expected ones",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM pragma_index_list('important_date_types') l WHERE l.origin = 'u' AND NOT (((SELECT COUNT(*) FROM pragma_index_info(l.name)) = 2 AND (SELECT COUNT(*) FROM pragma_index_info(l.name) WHERE name IN ('user_id', 'name')) = 2)))"
+      },
+      {
+        "description": "verify foreign key (user_id) → users(id) on \"important_date_types\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('important_date_types') f WHERE f.\"table\" = 'users' AND f.on_delete = 'CASCADE' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('user_id', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify \"important_date_types\" has exactly 1 foreign keys",
+        "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('important_date_types')) = 1"
+      },
+      {
+        "description": "verify every value of \"user_id\" on \"important_date_types\" is stored as INTEGER",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"important_date_types\" WHERE typeof(\"user_id\") NOT IN ('null', 'integer'))",
+        "meta": {
+          "convertedColumn": {
+            "table": "important_date_types",
+            "column": "user_id",
+            "by": "conversion"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "recreateTable.important_dates",
+    "label": "Recreate table important_dates",
+    "summary": "Recreates table important_dates to apply schema changes: database/important_dates/foreign-key:contact_id->.contacts(id); database/important_dates/foreign-key:type_id->.important_date_types(id)",
+    "operationClass": "widening",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "important_dates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"important_dates\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "important_dates"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"important_dates\""
+        }
+      },
+      {
+        "description": "ensure temp table \"_prisma_new_important_dates\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_important_dates"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_important_dates\""
+        }
+      },
+      {
+        "description": "ensure table \"important_dates\" has exactly the columns the rebuild copies or leaves out (contact_id, id, notes, type_id, value)",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('important_dates')) = 5 AND (SELECT COUNT(*) FROM pragma_table_info('important_dates') WHERE name IN ('contact_id', 'id', 'notes', 'type_id', 'value')) = 5"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create new table \"_prisma_new_important_dates\" with desired schema",
+        "sql": "CREATE TABLE \"_prisma_new_important_dates\" (\n  \"contact_id\" INTEGER NOT NULL,\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"notes\" TEXT,\n  \"type_id\" INTEGER NOT NULL,\n  \"value\" TEXT NOT NULL,\n  FOREIGN KEY (\"contact_id\") REFERENCES \"contacts\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"type_id\") REFERENCES \"important_date_types\" (\"id\") ON DELETE CASCADE\n)"
+      },
+      {
+        "description": "copy data from \"important_dates\" to \"_prisma_new_important_dates\"",
+        "sql": "INSERT INTO \"_prisma_new_important_dates\" (\"contact_id\", \"id\", \"notes\", \"type_id\", \"value\") SELECT \"contact_id\", \"id\", \"notes\", \"type_id\", \"value\" FROM \"important_dates\""
+      },
+      {
+        "description": "drop old table \"important_dates\"",
+        "sql": "DROP TABLE \"important_dates\""
+      },
+      {
+        "description": "rename \"_prisma_new_important_dates\" to \"important_dates\"",
+        "sql": "ALTER TABLE \"_prisma_new_important_dates\" RENAME TO \"important_dates\""
+      },
+      {
+        "description": "recreate index \"important_dates_contact_id_idx_f6f6ad79\" on \"important_dates\"",
+        "sql": "CREATE INDEX \"important_dates_contact_id_idx_f6f6ad79\" ON \"important_dates\" (\"contact_id\")"
+      },
+      {
+        "description": "recreate index \"important_dates_type_id_idx_907568e1\" on \"important_dates\"",
+        "sql": "CREATE INDEX \"important_dates_type_id_idx_907568e1\" ON \"important_dates\" (\"type_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"important_dates\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "important_dates"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"important_dates\""
+        }
+      },
+      {
+        "description": "verify temp table \"_prisma_new_important_dates\" is gone",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_important_dates"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_important_dates\""
+        }
+      },
+      {
+        "description": "verify \"important_dates\" is stored as the rebuilt table",
+        "sql": "SELECT (SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'important_dates') = 'CREATE TABLE \"important_dates\" (\n  \"contact_id\" INTEGER NOT NULL,\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"notes\" TEXT,\n  \"type_id\" INTEGER NOT NULL,\n  \"value\" TEXT NOT NULL,\n  FOREIGN KEY (\"contact_id\") REFERENCES \"contacts\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"type_id\") REFERENCES \"important_date_types\" (\"id\") ON DELETE CASCADE\n)'"
+      },
+      {
+        "description": "verify foreign key (contact_id) → contacts(id) on \"important_dates\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('important_dates') f WHERE f.\"table\" = 'contacts' AND f.on_delete = 'CASCADE' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('contact_id', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify foreign key (type_id) → important_date_types(id) on \"important_dates\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('important_dates') f WHERE f.\"table\" = 'important_date_types' AND f.on_delete = 'CASCADE' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('type_id', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify \"important_dates\" has exactly 2 foreign keys",
+        "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('important_dates')) = 2"
+      }
+    ]
+  },
+  {
+    "id": "recreateTable.relation_types",
+    "label": "Recreate table relation_types",
+    "summary": "Recreates table relation_types to apply schema changes: database/relation_types/column:user_id; database/relation_types/foreign-key:user_id->.users(id); database/relation_types/unique:user_id,name; database/relation_types/unique:name; database/relation_types/column:is_default",
+    "operationClass": "widening",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "relation_types"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"relation_types\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "relation_types"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"relation_types\""
+        }
+      },
+      {
+        "description": "ensure temp table \"_prisma_new_relation_types\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_relation_types"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_relation_types\""
+        }
+      },
+      {
+        "description": "ensure table \"relation_types\" has exactly the columns the rebuild copies or leaves out (id, name)",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('relation_types')) = 2 AND (SELECT COUNT(*) FROM pragma_table_info('relation_types') WHERE name IN ('id', 'name')) = 2"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create new table \"_prisma_new_relation_types\" with desired schema",
+        "sql": "CREATE TABLE \"_prisma_new_relation_types\" (\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"is_default\" INTEGER DEFAULT 0 NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  UNIQUE (\"user_id\", \"name\"),\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)"
+      },
+      {
+        "description": "copy data from \"relation_types\" to \"_prisma_new_relation_types\"",
+        "sql": "INSERT INTO \"_prisma_new_relation_types\" (\"id\", \"name\", \"user_id\") SELECT \"id\", \"name\", (SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid') FROM \"relation_types\"",
+        "meta": {
+          "conversionCopy": {
+            "table": "relation_types",
+            "expressions": {
+              "user_id": "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')"
+            }
+          }
+        }
+      },
+      {
+        "description": "drop old table \"relation_types\"",
+        "sql": "DROP TABLE \"relation_types\""
+      },
+      {
+        "description": "rename \"_prisma_new_relation_types\" to \"relation_types\"",
+        "sql": "ALTER TABLE \"_prisma_new_relation_types\" RENAME TO \"relation_types\""
+      },
+      {
+        "description": "recreate index \"relation_types_user_id_idx_6c952402\" on \"relation_types\"",
+        "sql": "CREATE INDEX \"relation_types_user_id_idx_6c952402\" ON \"relation_types\" (\"user_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"relation_types\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "relation_types"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"relation_types\""
+        }
+      },
+      {
+        "description": "verify temp table \"_prisma_new_relation_types\" is gone",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_relation_types"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_relation_types\""
+        }
+      },
+      {
+        "description": "verify \"relation_types\" is stored as the rebuilt table",
+        "sql": "SELECT (SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'relation_types') = 'CREATE TABLE \"relation_types\" (\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"is_default\" INTEGER DEFAULT 0 NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  UNIQUE (\"user_id\", \"name\"),\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)'"
+      },
+      {
+        "description": "verify \"user_id\" nullability on \"relation_types\"",
+        "sql": "SELECT COUNT(*) > 0 FROM pragma_table_info('relation_types') WHERE name = 'user_id' AND \"notnull\" = 1",
+        "meta": {
+          "requiredColumn": {
+            "table": "relation_types",
+            "column": "user_id",
+            "reason": "newField"
+          }
+        }
+      },
+      {
+        "description": "verify \"is_default\" nullability on \"relation_types\"",
+        "sql": "SELECT COUNT(*) > 0 FROM pragma_table_info('relation_types') WHERE name = 'is_default' AND \"notnull\" = 1"
+      },
+      {
+        "description": "verify unique constraint (user_id, name) on \"relation_types\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('relation_types') l WHERE l.\"unique\" = 1 AND (SELECT COUNT(*) FROM pragma_index_info(l.name)) = 2 AND (SELECT COUNT(*) FROM pragma_index_info(l.name) WHERE name IN ('user_id', 'name')) = 2)"
+      },
+      {
+        "description": "verify \"relation_types\" has no unique constraint besides the expected ones",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM pragma_index_list('relation_types') l WHERE l.origin = 'u' AND NOT (((SELECT COUNT(*) FROM pragma_index_info(l.name)) = 2 AND (SELECT COUNT(*) FROM pragma_index_info(l.name) WHERE name IN ('user_id', 'name')) = 2)))"
+      },
+      {
+        "description": "verify foreign key (user_id) → users(id) on \"relation_types\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('relation_types') f WHERE f.\"table\" = 'users' AND f.on_delete = 'CASCADE' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('user_id', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify \"relation_types\" has exactly 1 foreign keys",
+        "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('relation_types')) = 1"
+      },
+      {
+        "description": "verify every value of \"user_id\" on \"relation_types\" is stored as INTEGER",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"relation_types\" WHERE typeof(\"user_id\") NOT IN ('null', 'integer'))",
+        "meta": {
+          "convertedColumn": {
+            "table": "relation_types",
+            "column": "user_id",
+            "by": "conversion"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "recreateTable.relations",
+    "label": "Recreate table relations",
+    "summary": "Recreates table relations to apply schema changes: database/relations/foreign-key:id1->.contacts(id); database/relations/foreign-key:id2->.contacts(id); database/relations/foreign-key:type_id->.relation_types(id)",
+    "operationClass": "widening",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "relations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"relations\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "relations"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"relations\""
+        }
+      },
+      {
+        "description": "ensure temp table \"_prisma_new_relations\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_relations"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_relations\""
+        }
+      },
+      {
+        "description": "ensure table \"relations\" has exactly the columns the rebuild copies or leaves out (created_at, id1, id2, type_id, updatedAt)",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('relations')) = 5 AND (SELECT COUNT(*) FROM pragma_table_info('relations') WHERE name IN ('created_at', 'id1', 'id2', 'type_id', 'updatedAt')) = 5"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create new table \"_prisma_new_relations\" with desired schema",
+        "sql": "CREATE TABLE \"_prisma_new_relations\" (\n  \"created_at\" TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,\n  \"id1\" INTEGER NOT NULL,\n  \"id2\" INTEGER NOT NULL,\n  \"type_id\" INTEGER NOT NULL,\n  \"updatedAt\" TEXT NOT NULL,\n  PRIMARY KEY (\"id1\", \"id2\", \"type_id\"),\n  FOREIGN KEY (\"id1\") REFERENCES \"contacts\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"id2\") REFERENCES \"contacts\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"type_id\") REFERENCES \"relation_types\" (\"id\") ON DELETE CASCADE\n)"
+      },
+      {
+        "description": "copy data from \"relations\" to \"_prisma_new_relations\"",
+        "sql": "INSERT INTO \"_prisma_new_relations\" (\"created_at\", \"id1\", \"id2\", \"type_id\", \"updatedAt\") SELECT \"created_at\", \"id1\", \"id2\", \"type_id\", \"updatedAt\" FROM \"relations\""
+      },
+      {
+        "description": "drop old table \"relations\"",
+        "sql": "DROP TABLE \"relations\""
+      },
+      {
+        "description": "rename \"_prisma_new_relations\" to \"relations\"",
+        "sql": "ALTER TABLE \"_prisma_new_relations\" RENAME TO \"relations\""
+      },
+      {
+        "description": "recreate index \"relations_id1_idx_fbe90e91\" on \"relations\"",
+        "sql": "CREATE INDEX \"relations_id1_idx_fbe90e91\" ON \"relations\" (\"id1\")"
+      },
+      {
+        "description": "recreate index \"relations_id2_idx_0229a7ab\" on \"relations\"",
+        "sql": "CREATE INDEX \"relations_id2_idx_0229a7ab\" ON \"relations\" (\"id2\")"
+      },
+      {
+        "description": "recreate index \"relations_type_id_idx_907568e1\" on \"relations\"",
+        "sql": "CREATE INDEX \"relations_type_id_idx_907568e1\" ON \"relations\" (\"type_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"relations\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "relations"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"relations\""
+        }
+      },
+      {
+        "description": "verify temp table \"_prisma_new_relations\" is gone",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_relations"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_relations\""
+        }
+      },
+      {
+        "description": "verify \"relations\" is stored as the rebuilt table",
+        "sql": "SELECT (SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'relations') = 'CREATE TABLE \"relations\" (\n  \"created_at\" TEXT DEFAULT (strftime(''%Y-%m-%dT%H:%M:%fZ'',''now'')) NOT NULL,\n  \"id1\" INTEGER NOT NULL,\n  \"id2\" INTEGER NOT NULL,\n  \"type_id\" INTEGER NOT NULL,\n  \"updatedAt\" TEXT NOT NULL,\n  PRIMARY KEY (\"id1\", \"id2\", \"type_id\"),\n  FOREIGN KEY (\"id1\") REFERENCES \"contacts\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"id2\") REFERENCES \"contacts\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"type_id\") REFERENCES \"relation_types\" (\"id\") ON DELETE CASCADE\n)'"
+      },
+      {
+        "description": "verify foreign key (id1) → contacts(id) on \"relations\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('relations') f WHERE f.\"table\" = 'contacts' AND f.on_delete = 'CASCADE' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('id1', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify foreign key (id2) → contacts(id) on \"relations\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('relations') f WHERE f.\"table\" = 'contacts' AND f.on_delete = 'CASCADE' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('id2', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify foreign key (type_id) → relation_types(id) on \"relations\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('relations') f WHERE f.\"table\" = 'relation_types' AND f.on_delete = 'CASCADE' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('type_id', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify \"relations\" has exactly 3 foreign keys",
+        "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('relations')) = 3"
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.contacts.categoryTypeId",
+    "label": "Drop column \"categoryTypeId\" from \"contacts\"",
+    "summary": "Drops column categoryTypeId on contacts which is not in the contract",
+    "operationClass": "destructive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "column",
+        "name": "categoryTypeId",
+        "table": "contacts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"categoryTypeId\" exists on \"contacts\"",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM pragma_table_info(?1) WHERE \"name\" = ?2",
+        "params": [
+          "contacts",
+          "categoryTypeId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"categoryTypeId\" on \"contacts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"categoryTypeId\" from \"contacts\"",
+        "sql": "ALTER TABLE \"contacts\" DROP COLUMN \"categoryTypeId\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"categoryTypeId\" is gone from \"contacts\"",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM pragma_table_info(?1) WHERE \"name\" = ?2",
+        "params": [
+          "contacts",
+          "categoryTypeId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"categoryTypeId\" on \"contacts\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.contacts.contacts_categoryTypeId_idx_ff910a5e",
+    "label": "Drop index contacts_categoryTypeId_idx_ff910a5e on contacts",
+    "summary": "Drops index contacts_categoryTypeId_idx_ff910a5e on contacts which is not in the contract",
+    "operationClass": "widening",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "contacts_categoryTypeId_idx_ff910a5e",
+        "table": "contacts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"contacts_categoryTypeId_idx_ff910a5e\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "contacts_categoryTypeId_idx_ff910a5e"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"contacts_categoryTypeId_idx_ff910a5e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"contacts_categoryTypeId_idx_ff910a5e\"",
+        "sql": "DROP INDEX IF EXISTS \"contacts_categoryTypeId_idx_ff910a5e\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"contacts_categoryTypeId_idx_ff910a5e\" is gone",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "contacts_categoryTypeId_idx_ff910a5e"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"contacts_categoryTypeId_idx_ff910a5e\""
+        }
+      }
+    ]
+  }
+]

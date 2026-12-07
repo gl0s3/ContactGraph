@@ -19,9 +19,9 @@ import type {
 } from '@prisma/orm-sqlite/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'90697b338ec81a8d55a5754a2bc0fd2e1a254899bffac58d290b12f749f633db'>;
+  StorageHashBase<'d9e875ae3982fe23a25607abf25f1a41f8c83de3e8d0ee172c1a8300f610a3bb'>;
 export type ExecutionHash =
-  ExecutionHashBase<'eeb15bb7fe4d22e8088ec539159362314c86d90d4e3884077ce6b4b9589547e8'>;
+  ExecutionHashBase<'55ffdecf72e4c815f9d8d391a007a18a9c9a43cfe7d9be12cc8721bb300ffd5c'>;
 export type ProfileHash =
   ProfileHashBase<'260b8608d1aacaf1f690779a6cff39a12947c599597c5ba464ca75b9e775df53'>;
 
@@ -216,15 +216,26 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type Category = {
+    categoryId: FieldOutputTypes['__unbound__']['Category']['categoryId'];
+    contactId: FieldOutputTypes['__unbound__']['Category']['contactId'];
+    id: FieldOutputTypes['__unbound__']['Category']['id'];
+    category: CategoryType;
+    contact: Contact;
+    readonly [RelationKeys]?: 'category' | 'contact';
+  };
   export type CategoryType = {
+    color: FieldOutputTypes['__unbound__']['CategoryType']['color'];
     id: FieldOutputTypes['__unbound__']['CategoryType']['id'];
+    isDefault: FieldOutputTypes['__unbound__']['CategoryType']['isDefault'];
     name: FieldOutputTypes['__unbound__']['CategoryType']['name'];
-    contacts: Contact[];
-    readonly [RelationKeys]?: 'contacts';
+    userId: FieldOutputTypes['__unbound__']['CategoryType']['userId'];
+    categories: Category[];
+    user: User;
+    readonly [RelationKeys]?: 'categories' | 'user';
   };
   export type Contact = {
     address: FieldOutputTypes['__unbound__']['Contact']['address'];
-    categoryTypeId: FieldOutputTypes['__unbound__']['Contact']['categoryTypeId'];
     createdAt: FieldOutputTypes['__unbound__']['Contact']['createdAt'];
     id: FieldOutputTypes['__unbound__']['Contact']['id'];
     lastName: FieldOutputTypes['__unbound__']['Contact']['lastName'];
@@ -232,13 +243,15 @@ export namespace Models {
     notes: FieldOutputTypes['__unbound__']['Contact']['notes'];
     secondName: FieldOutputTypes['__unbound__']['Contact']['secondName'];
     updatedAt: FieldOutputTypes['__unbound__']['Contact']['updatedAt'];
-    category: CategoryType | null;
+    userId: FieldOutputTypes['__unbound__']['Contact']['userId'];
+    categories: Category[];
     contactMethods: ContactMethod[];
     importantDate: ImportantDate[];
     relation1: Relation[];
     relation2: Relation[];
+    user: User;
     readonly [RelationKeys]?:
-      'category' | 'contactMethods' | 'importantDate' | 'relation1' | 'relation2';
+      'categories' | 'contactMethods' | 'importantDate' | 'relation1' | 'relation2' | 'user';
   };
   export type ContactMethod = {
     contactId: FieldOutputTypes['__unbound__']['ContactMethod']['contactId'];
@@ -251,9 +264,12 @@ export namespace Models {
   };
   export type ContactMethodType = {
     id: FieldOutputTypes['__unbound__']['ContactMethodType']['id'];
+    isDefault: FieldOutputTypes['__unbound__']['ContactMethodType']['isDefault'];
     name: FieldOutputTypes['__unbound__']['ContactMethodType']['name'];
+    userId: FieldOutputTypes['__unbound__']['ContactMethodType']['userId'];
     contactMethod: ContactMethod[];
-    readonly [RelationKeys]?: 'contactMethod';
+    user: User;
+    readonly [RelationKeys]?: 'contactMethod' | 'user';
   };
   export type ImportantDate = {
     contactId: FieldOutputTypes['__unbound__']['ImportantDate']['contactId'];
@@ -267,9 +283,12 @@ export namespace Models {
   };
   export type ImportantDateType = {
     id: FieldOutputTypes['__unbound__']['ImportantDateType']['id'];
+    isDefault: FieldOutputTypes['__unbound__']['ImportantDateType']['isDefault'];
     name: FieldOutputTypes['__unbound__']['ImportantDateType']['name'];
+    userId: FieldOutputTypes['__unbound__']['ImportantDateType']['userId'];
     date: ImportantDate[];
-    readonly [RelationKeys]?: 'date';
+    user: User;
+    readonly [RelationKeys]?: 'date' | 'user';
   };
   export type Relation = {
     createdAt: FieldOutputTypes['__unbound__']['Relation']['createdAt'];
@@ -284,13 +303,33 @@ export namespace Models {
   };
   export type RelationType = {
     id: FieldOutputTypes['__unbound__']['RelationType']['id'];
+    isDefault: FieldOutputTypes['__unbound__']['RelationType']['isDefault'];
     name: FieldOutputTypes['__unbound__']['RelationType']['name'];
+    userId: FieldOutputTypes['__unbound__']['RelationType']['userId'];
     relations: Relation[];
-    readonly [RelationKeys]?: 'relations';
+    user: User;
+    readonly [RelationKeys]?: 'relations' | 'user';
+  };
+  export type User = {
+    avatarUrl: FieldOutputTypes['__unbound__']['User']['avatarUrl'];
+    createdAt: FieldOutputTypes['__unbound__']['User']['createdAt'];
+    email: FieldOutputTypes['__unbound__']['User']['email'];
+    id: FieldOutputTypes['__unbound__']['User']['id'];
+    name: FieldOutputTypes['__unbound__']['User']['name'];
+    passwordHash: FieldOutputTypes['__unbound__']['User']['passwordHash'];
+    updatedAt: FieldOutputTypes['__unbound__']['User']['updatedAt'];
+    categoryTypes: CategoryType[];
+    contactMethodTypes: ContactMethodType[];
+    contacts: Contact[];
+    importantDateTypes: ImportantDateType[];
+    relationTypes: RelationType[];
+    readonly [RelationKeys]?:
+      'categoryTypes' | 'contactMethodTypes' | 'contacts' | 'importantDateTypes' | 'relationTypes';
   };
 }
 
 export declare const models: {
+  Category: Models.Category;
   CategoryType: Models.CategoryType;
   Contact: Models.Contact;
   ContactMethod: Models.ContactMethod;
@@ -299,6 +338,7 @@ export declare const models: {
   ImportantDateType: Models.ImportantDateType;
   Relation: Models.Relation;
   RelationType: Models.RelationType;
+  User: Models.User;
 };
 
 export type TypeMaps = TypeMapsType<
@@ -319,8 +359,20 @@ type ContractBase = Omit<
         readonly kind: 'sqlite-namespace';
         readonly entries: {
           readonly table: {
-            readonly category_types: {
+            readonly categories: {
               columns: {
+                readonly category_id: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly contact_id: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'sqlite/integer';
                   readonly codecId: 'sqlite/integer@1';
@@ -331,17 +383,119 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['category_id', 'contact_id'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'categories_category_id_idx_da7213d4';
+                  readonly prefix: 'categories_category_id_idx';
+                  readonly columns: readonly ['category_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'categories_contact_id_idx_f6f6ad79';
+                  readonly prefix: 'categories_contact_id_idx';
+                  readonly columns: readonly ['contact_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'categories';
+                    readonly columns: readonly ['contact_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'contacts';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'categories';
+                    readonly columns: readonly ['category_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'category_types';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly category_types: {
+              columns: {
+                readonly color: {
+                  readonly dataType: 'sqlite/text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'sqlite/text@1', '#228be6'>;
+                  };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly is_default: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'sqlite/integer@1', '0'>;
+                  };
+                  readonly many: false;
+                };
                 readonly name: {
                   readonly dataType: 'sqlite/text';
                   readonly codecId: 'sqlite/text@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly user_id: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['name'] }];
-              indexes: readonly [];
-              foreignKeys: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['user_id', 'name'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'category_types_user_id_idx_6c952402';
+                  readonly prefix: 'category_types_user_id_idx';
+                  readonly columns: readonly ['user_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'category_types';
+                    readonly columns: readonly ['user_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly contact_method_types: {
               columns: {
@@ -355,17 +509,53 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly is_default: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'sqlite/integer@1', '0'>;
+                  };
+                  readonly many: false;
+                };
                 readonly name: {
                   readonly dataType: 'sqlite/text';
                   readonly codecId: 'sqlite/text@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly user_id: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['name'] }];
-              indexes: readonly [];
-              foreignKeys: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['user_id', 'name'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'contact_method_types_user_id_idx_6c952402';
+                  readonly prefix: 'contact_method_types_user_id_idx';
+                  readonly columns: readonly ['user_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'contact_method_types';
+                    readonly columns: readonly ['user_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly contact_methods: {
               columns: {
@@ -449,12 +639,6 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
-                readonly categoryTypeId: {
-                  readonly dataType: 'sqlite/integer';
-                  readonly codecId: 'sqlite/integer@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
                 readonly created_at: {
                   readonly dataType: 'sqlite/datetime';
                   readonly codecId: 'sqlite/datetime@1';
@@ -502,14 +686,20 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly user_id: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
               indexes: readonly [
                 {
-                  readonly name: 'contacts_categoryTypeId_idx_ff910a5e';
-                  readonly prefix: 'contacts_categoryTypeId_idx';
-                  readonly columns: readonly ['categoryTypeId'];
+                  readonly name: 'contacts_user_id_idx_6c952402';
+                  readonly prefix: 'contacts_user_id_idx';
+                  readonly columns: readonly ['user_id'];
                   readonly unique: false;
                 },
               ];
@@ -518,11 +708,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: '__unbound__' & NamespaceId;
                     readonly tableName: 'contacts';
-                    readonly columns: readonly ['categoryTypeId'];
+                    readonly columns: readonly ['user_id'];
                   };
                   readonly target: {
                     readonly namespaceId: '__unbound__' & NamespaceId;
-                    readonly tableName: 'category_types';
+                    readonly tableName: 'users';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -540,17 +730,53 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly is_default: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'sqlite/integer@1', '0'>;
+                  };
+                  readonly many: false;
+                };
                 readonly name: {
                   readonly dataType: 'sqlite/text';
                   readonly codecId: 'sqlite/text@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly user_id: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['name'] }];
-              indexes: readonly [];
-              foreignKeys: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['user_id', 'name'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'important_date_types_user_id_idx_6c952402';
+                  readonly prefix: 'important_date_types_user_id_idx';
+                  readonly columns: readonly ['user_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'important_date_types';
+                    readonly columns: readonly ['user_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly important_dates: {
               columns: {
@@ -644,17 +870,53 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly is_default: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'sqlite/integer@1', '0'>;
+                  };
+                  readonly many: false;
+                };
                 readonly name: {
                   readonly dataType: 'sqlite/text';
                   readonly codecId: 'sqlite/text@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly user_id: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['name'] }];
-              indexes: readonly [];
-              foreignKeys: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['user_id', 'name'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'relation_types_user_id_idx_6c952402';
+                  readonly prefix: 'relation_types_user_id_idx';
+                  readonly columns: readonly ['user_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'relation_types';
+                    readonly columns: readonly ['user_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly relations: {
               columns: {
@@ -751,6 +1013,61 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly users: {
+              columns: {
+                readonly avatar_url: {
+                  readonly dataType: 'sqlite/text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'sqlite/datetime';
+                  readonly codecId: 'sqlite/datetime@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly email: {
+                  readonly dataType: 'sqlite/text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'sqlite/text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly password_hash: {
+                  readonly dataType: 'sqlite/text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'sqlite/datetime';
+                  readonly codecId: 'sqlite/datetime@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['email'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
           };
         };
       };
@@ -762,6 +1079,10 @@ type ContractBase = Omit<
   readonly target: 'sqlite';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly categories: {
+      readonly namespace: '__unbound__' & NamespaceId;
+      readonly model: 'Category';
+    };
     readonly category_types: {
       readonly namespace: '__unbound__' & NamespaceId;
       readonly model: 'CategoryType';
@@ -794,14 +1115,74 @@ type ContractBase = Omit<
       readonly namespace: '__unbound__' & NamespaceId;
       readonly model: 'Relation';
     };
+    readonly users: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {
       readonly __unbound__: {
         readonly models: {
+          readonly Category: {
+            readonly fields: {
+              readonly categoryId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
+              };
+              readonly contactId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
+              };
+            };
+            readonly relations: {
+              readonly category: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'CategoryType';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['categoryId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly contact: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'Contact';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['contactId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'categories';
+              readonly namespaceId: '__unbound__';
+              readonly fields: {
+                readonly categoryId: { readonly column: 'category_id' };
+                readonly contactId: { readonly column: 'contact_id' };
+                readonly id: { readonly column: 'id' };
+              };
+            };
+          };
           readonly CategoryType: {
             readonly fields: {
+              readonly color: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
               readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
+              };
+              readonly isDefault: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
               };
@@ -809,17 +1190,33 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
               };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
+              };
             };
             readonly relations: {
-              readonly contacts: {
+              readonly categories: {
                 readonly to: {
                   readonly namespace: '__unbound__' & NamespaceId;
-                  readonly model: 'Contact';
+                  readonly model: 'Category';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
                   readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['categoryTypeId'];
+                  readonly targetFields: readonly ['categoryId'];
+                };
+              };
+              readonly user: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'User';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
                 };
               };
             };
@@ -827,8 +1224,11 @@ type ContractBase = Omit<
               readonly table: 'category_types';
               readonly namespaceId: '__unbound__';
               readonly fields: {
+                readonly color: { readonly column: 'color' };
                 readonly id: { readonly column: 'id' };
+                readonly isDefault: { readonly column: 'is_default' };
                 readonly name: { readonly column: 'name' };
+                readonly userId: { readonly column: 'user_id' };
               };
             };
           };
@@ -837,10 +1237,6 @@ type ContractBase = Omit<
               readonly address: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
-              };
-              readonly categoryTypeId: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
               };
               readonly createdAt: {
                 readonly nullable: false;
@@ -870,18 +1266,21 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/datetime@1' };
               };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
+              };
             };
             readonly relations: {
-              readonly category: {
+              readonly categories: {
                 readonly to: {
                   readonly namespace: '__unbound__' & NamespaceId;
-                  readonly model: 'CategoryType';
+                  readonly model: 'Category';
                 };
-                readonly cardinality: 'N:1';
-                readonly nullable: true;
+                readonly cardinality: '1:N';
                 readonly on: {
-                  readonly localFields: readonly ['categoryTypeId'];
-                  readonly targetFields: readonly ['id'];
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['contactId'];
                 };
               };
               readonly contactMethods: {
@@ -928,13 +1327,24 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id2'];
                 };
               };
+              readonly user: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'User';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'contacts';
               readonly namespaceId: '__unbound__';
               readonly fields: {
                 readonly address: { readonly column: 'address' };
-                readonly categoryTypeId: { readonly column: 'categoryTypeId' };
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly id: { readonly column: 'id' };
                 readonly lastName: { readonly column: 'last_name' };
@@ -942,6 +1352,7 @@ type ContractBase = Omit<
                 readonly notes: { readonly column: 'notes' };
                 readonly secondName: { readonly column: 'second_name' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'user_id' };
               };
             };
           };
@@ -1007,9 +1418,17 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
               };
+              readonly isDefault: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
+              };
               readonly name: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
               };
             };
             readonly relations: {
@@ -1024,13 +1443,27 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['typeId'];
                 };
               };
+              readonly user: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'User';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'contact_method_types';
               readonly namespaceId: '__unbound__';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
+                readonly isDefault: { readonly column: 'is_default' };
                 readonly name: { readonly column: 'name' };
+                readonly userId: { readonly column: 'user_id' };
               };
             };
           };
@@ -1101,9 +1534,17 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
               };
+              readonly isDefault: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
+              };
               readonly name: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
               };
             };
             readonly relations: {
@@ -1118,13 +1559,27 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['typeId'];
                 };
               };
+              readonly user: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'User';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'important_date_types';
               readonly namespaceId: '__unbound__';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
+                readonly isDefault: { readonly column: 'is_default' };
                 readonly name: { readonly column: 'name' };
+                readonly userId: { readonly column: 'user_id' };
               };
             };
           };
@@ -1207,9 +1662,17 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
               };
+              readonly isDefault: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
+              };
               readonly name: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
               };
             };
             readonly relations: {
@@ -1224,13 +1687,129 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['typeId'];
                 };
               };
+              readonly user: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'User';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'relation_types';
               readonly namespaceId: '__unbound__';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
+                readonly isDefault: { readonly column: 'is_default' };
                 readonly name: { readonly column: 'name' };
+                readonly userId: { readonly column: 'user_id' };
+              };
+            };
+          };
+          readonly User: {
+            readonly fields: {
+              readonly avatarUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/datetime@1' };
+              };
+              readonly email: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly passwordHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/datetime@1' };
+              };
+            };
+            readonly relations: {
+              readonly categoryTypes: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'CategoryType';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
+              readonly contactMethodTypes: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'ContactMethodType';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
+              readonly contacts: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'Contact';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
+              readonly importantDateTypes: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'ImportantDateType';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
+              readonly relationTypes: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'RelationType';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'users';
+              readonly namespaceId: '__unbound__';
+              readonly fields: {
+                readonly avatarUrl: { readonly column: 'avatar_url' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly email: { readonly column: 'email' };
+                readonly id: { readonly column: 'id' };
+                readonly name: { readonly column: 'name' };
+                readonly passwordHash: { readonly column: 'password_hash' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -1269,6 +1848,15 @@ type ContractBase = Omit<
           readonly onUpdate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'relations';
+            readonly field: 'updatedAt';
+            readonly namespace: '__unbound__';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'users';
             readonly field: 'updatedAt';
             readonly namespace: '__unbound__';
           };

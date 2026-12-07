@@ -13,21 +13,30 @@ import {
   Title,
 } from "@mantine/core";
 import { isEmail, useForm } from "@mantine/form";
+import { login, register, type AuthResult } from "@/entities/session";
 import { ThemeSwitcher } from "@/features/theme-switcher";
 
 const validateEmail = isEmail("Введите корректный адрес электронной почты");
 
-export function AuthPage() {
+export function AuthPage({ onSuccess }: { onSuccess: (result: AuthResult) => void }) {
   const [isRegistering, setIsRegistering] = useState(false);
-  const [showStatus, setShowStatus] = useState(false);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const form = useForm({
-    initialValues: { email: "", password: "", confirmPassword: "" },
+    initialValues: { name: "", email: "", password: "", confirmPassword: "" },
     validateInputOnBlur: true,
     validate: {
+      name: (value) => {
+        if (!isRegistering) return null;
+        if (!value.trim()) return "Введите имя";
+        return value.trim().length <= 80 ? null : "Введите не более 80 символов";
+      },
       email: (value) => validateEmail(value.trim()),
       password: (value) => {
         if (!value.trim()) return "Введите пароль";
         if (isRegistering && value.length < 8) return "Введите не менее 8 символов";
+        if (isRegistering && new TextEncoder().encode(value).length > 128)
+          return "Пароль слишком длинный";
         return null;
       },
       confirmPassword: (value, values) => {
@@ -36,10 +45,28 @@ export function AuthPage() {
         return value === values.password ? null : "Пароли не совпадают";
       },
     },
-    onValuesChange: () => setShowStatus(false),
+    onValuesChange: () => setError(""),
   });
 
+  async function submit({ name, email, password }: typeof form.values) {
+    if (submitting) return;
+    setError("");
+    setSubmitting(true);
+    try {
+      const credentials = { email: email.trim(), password };
+      const result = isRegistering
+        ? await register({ ...credentials, name: name.trim() })
+        : await login(credentials);
+      onSuccess(result);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Не удалось выполнить запрос");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   function switchMode() {
+    if (submitting) return;
     setIsRegistering(!isRegistering);
     form.setValues({ password: "", confirmPassword: "" });
     form.clearErrors();
@@ -59,14 +86,23 @@ export function AuthPage() {
       </Title>
       <Text c="dimmed" size="sm" ta="center" mt="xs">
         {isRegistering ? "Уже есть аккаунт?" : "Ещё нет аккаунта?"}{" "}
-        <Anchor component="button" type="button" size="sm" onClick={switchMode}>
+        <Anchor
+          component="button"
+          type="button"
+          size="sm"
+          disabled={submitting}
+          onClick={switchMode}
+        >
           {isRegistering ? "Войти" : "Зарегистрироваться"}
         </Anchor>
       </Text>
 
       <Paper withBorder shadow="md" p={{ base: "md", sm: "xl" }} mt="xl" radius="md">
-        <form method="post" noValidate onSubmit={form.onSubmit(() => setShowStatus(isRegistering))}>
+        <form method="post" noValidate onSubmit={form.onSubmit(submit)}>
           <Stack gap="md">
+            {isRegistering && (
+              <TextInput label="Имя" autoComplete="name" required {...form.getInputProps("name")} />
+            )}
             <TextInput
               label="Электронная почта"
               placeholder="name@example.com"
@@ -93,12 +129,12 @@ export function AuthPage() {
                 {...form.getInputProps("confirmPassword")}
               />
             )}
-            {showStatus && (
-              <Alert color="blue" role="status">
-                Регистрация пока недоступна. Сервер авторизации ещё не подключён.
+            {error && (
+              <Alert color="red" role="alert">
+                {error}
               </Alert>
             )}
-            <Button type="submit" fullWidth>
+            <Button type="submit" fullWidth loading={submitting}>
               {isRegistering ? "Создать аккаунт" : "Войти"}
             </Button>
           </Stack>

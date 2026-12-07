@@ -1,4 +1,4 @@
-import { ActionIcon, Group, Table } from "@mantine/core";
+import { ActionIcon, Badge, Group, Stack, Table, Text } from "@mantine/core";
 import type { Contact } from "@/entities/contact";
 
 interface ContactRowProps {
@@ -14,7 +14,25 @@ export function ContactRow({ contact, onEdit, onDelete }: ContactRowProps) {
       <Table.Td>
         {contact.name} {contact.lastName ?? ""}
       </Table.Td>
-      <Table.Td>{contact.address || "—"}</Table.Td>
+      <Table.Td>
+        <Stack gap={2}>
+          <Text size="sm">{contact.phone || "—"}</Text>
+          {contact.email && (
+            <Text size="sm" c="dimmed">
+              {contact.email}
+            </Text>
+          )}
+        </Stack>
+      </Table.Td>
+      <Table.Td>
+        <Group gap={4}>
+          {contact.categories.map(({ id, color, name }) => (
+            <Badge key={id} color={color} variant="light">
+              {name}
+            </Badge>
+          ))}
+        </Group>
+      </Table.Td>
       <Table.Td>{contact.notes || "—"}</Table.Td>
       <Table.Td>
         <Group gap="xs" wrap="nowrap">

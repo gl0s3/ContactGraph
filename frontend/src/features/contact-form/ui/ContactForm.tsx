@@ -2,6 +2,7 @@ import { useState, type ClipboardEvent } from "react";
 import {
   Button,
   Group,
+  MultiSelect,
   Paper,
   PhoneInput,
   SimpleGrid,
@@ -13,11 +14,13 @@ import {
 import { isEmail, useForm } from "@mantine/form";
 import { CheckIcon } from "@phosphor-icons/react";
 import { getCountryCallingCode, type CountryCode } from "libphonenumber-js/max";
+import type { CategoryType } from "@/entities/category";
 import type { ContactFormValues } from "@/entities/contact";
 import { getDefaultCountry, normalizePhone, parsePhone } from "../model/phone";
 
 interface ContactFormProps {
   initialValues: ContactFormValues;
+  categories: CategoryType[];
   isEditing: boolean;
   saving: boolean;
   onSubmit: (values: ContactFormValues) => void;
@@ -52,6 +55,7 @@ function resolveCountry(value: string) {
 
 export function ContactForm({
   initialValues,
+  categories,
   isEditing,
   saving,
   onSubmit,
@@ -183,6 +187,14 @@ export function ContactForm({
             type="email"
             autoComplete="email"
             {...form.getInputProps("email")}
+          />
+          <MultiSelect
+            label="Категории"
+            data={categories.map(({ id, name }) => ({ value: String(id), label: name }))}
+            searchable
+            clearable
+            nothingFoundMessage="Категории не найдены"
+            {...form.getInputProps("categoryIds")}
           />
           <TextInput placeholder="Заметки" aria-label="Заметки" {...form.getInputProps("notes")} />
         </SimpleGrid>

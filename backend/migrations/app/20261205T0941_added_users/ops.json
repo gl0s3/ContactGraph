@@ -1,0 +1,216 @@
+[
+  {
+    "id": "table.users",
+    "label": "Create table users",
+    "summary": "Creates table users with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"users\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "users"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"users\"",
+        "sql": "CREATE TABLE \"users\" (\n  \"avatar_url\" TEXT,\n  \"created_at\" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),\n  \"email\" TEXT NOT NULL,\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"name\" TEXT NOT NULL,\n  \"password_hash\" TEXT NOT NULL,\n  \"updatedAt\" TEXT NOT NULL,\n  UNIQUE (\"email\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"users\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "users"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"users\""
+        }
+      },
+      {
+        "description": "verify table \"users\" has exactly its columns",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('users')) = 7 AND (SELECT COUNT(*) FROM pragma_table_info('users') WHERE (name, LOWER(type), \"notnull\", pk) IN (VALUES ('avatar_url', 'text', 0, 0), ('created_at', 'text', 1, 0), ('email', 'text', 1, 0), ('id', 'integer', 0, 1), ('name', 'text', 1, 0), ('password_hash', 'text', 1, 0), ('updatedAt', 'text', 1, 0))) = 7"
+      }
+    ]
+  },
+  {
+    "id": "data_migration.reserve-legacy-contact-owner",
+    "label": "Keep existing contacts under a reserved account",
+    "summary": "Create a non-login owner for imported contacts",
+    "operationClass": "data",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "users"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create a non-login owner for imported contacts",
+        "sql": "INSERT INTO users (name, email, password_hash, created_at, \"updatedAt\")\n          SELECT 'Импортированные данные', 'legacy-import@contactgraph.invalid', 'disabled',\n                 datetime('now'), datetime('now')\n          WHERE EXISTS (SELECT 1 FROM contacts)\n          ON CONFLICT(email) DO NOTHING"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "recreateTable.contacts",
+    "label": "Recreate table contacts",
+    "summary": "Recreates table contacts to apply schema changes: database/contacts/column:user_id; database/contacts/foreign-key:user_id->.users(id)",
+    "operationClass": "widening",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "contacts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"contacts\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "contacts"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"contacts\""
+        }
+      },
+      {
+        "description": "ensure temp table \"_prisma_new_contacts\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_contacts"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_contacts\""
+        }
+      },
+      {
+        "description": "ensure table \"contacts\" has exactly the columns the rebuild copies or leaves out (address, categoryTypeId, created_at, id, last_name, name, notes, second_name, updatedAt)",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('contacts')) = 9 AND (SELECT COUNT(*) FROM pragma_table_info('contacts') WHERE name IN ('address', 'categoryTypeId', 'created_at', 'id', 'last_name', 'name', 'notes', 'second_name', 'updatedAt')) = 9"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create new table \"_prisma_new_contacts\" with desired schema",
+        "sql": "CREATE TABLE \"_prisma_new_contacts\" (\n  \"address\" TEXT,\n  \"categoryTypeId\" INTEGER,\n  \"created_at\" TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"last_name\" TEXT,\n  \"name\" TEXT NOT NULL,\n  \"notes\" TEXT,\n  \"second_name\" TEXT,\n  \"updatedAt\" TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\"),\n  FOREIGN KEY (\"categoryTypeId\") REFERENCES \"category_types\" (\"id\")\n)"
+      },
+      {
+        "description": "copy data from \"contacts\" to \"_prisma_new_contacts\"",
+        "sql": "INSERT INTO \"_prisma_new_contacts\" (\"address\", \"categoryTypeId\", \"created_at\", \"id\", \"last_name\", \"name\", \"notes\", \"second_name\", \"updatedAt\", \"user_id\") SELECT \"address\", \"categoryTypeId\", \"created_at\", \"id\", \"last_name\", \"name\", \"notes\", \"second_name\", \"updatedAt\", (SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid') FROM \"contacts\"",
+        "meta": {
+          "conversionCopy": {
+            "table": "contacts",
+            "expressions": {
+              "user_id": "(SELECT id FROM users WHERE email = 'legacy-import@contactgraph.invalid')"
+            }
+          }
+        }
+      },
+      {
+        "description": "drop old table \"contacts\"",
+        "sql": "DROP TABLE \"contacts\""
+      },
+      {
+        "description": "rename \"_prisma_new_contacts\" to \"contacts\"",
+        "sql": "ALTER TABLE \"_prisma_new_contacts\" RENAME TO \"contacts\""
+      },
+      {
+        "description": "recreate index \"contacts_categoryTypeId_idx_ff910a5e\" on \"contacts\"",
+        "sql": "CREATE INDEX \"contacts_categoryTypeId_idx_ff910a5e\" ON \"contacts\" (\"categoryTypeId\")"
+      },
+      {
+        "description": "recreate index \"contacts_user_id_idx_6c952402\" on \"contacts\"",
+        "sql": "CREATE INDEX \"contacts_user_id_idx_6c952402\" ON \"contacts\" (\"user_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"contacts\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "contacts"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"contacts\""
+        }
+      },
+      {
+        "description": "verify temp table \"_prisma_new_contacts\" is gone",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "_prisma_new_contacts"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "temp table \"_prisma_new_contacts\""
+        }
+      },
+      {
+        "description": "verify \"contacts\" is stored as the rebuilt table",
+        "sql": "SELECT (SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'contacts') = 'CREATE TABLE \"contacts\" (\n  \"address\" TEXT,\n  \"categoryTypeId\" INTEGER,\n  \"created_at\" TEXT DEFAULT (strftime(''%Y-%m-%dT%H:%M:%fZ'',''now'')) NOT NULL,\n  \"id\" INTEGER PRIMARY KEY AUTOINCREMENT,\n  \"last_name\" TEXT,\n  \"name\" TEXT NOT NULL,\n  \"notes\" TEXT,\n  \"second_name\" TEXT,\n  \"updatedAt\" TEXT NOT NULL,\n  \"user_id\" INTEGER NOT NULL,\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\"),\n  FOREIGN KEY (\"categoryTypeId\") REFERENCES \"category_types\" (\"id\")\n)'"
+      },
+      {
+        "description": "verify \"user_id\" nullability on \"contacts\"",
+        "sql": "SELECT COUNT(*) > 0 FROM pragma_table_info('contacts') WHERE name = 'user_id' AND \"notnull\" = 1",
+        "meta": {
+          "requiredColumn": {
+            "table": "contacts",
+            "column": "user_id",
+            "reason": "newField"
+          }
+        }
+      },
+      {
+        "description": "verify foreign key (user_id) → users(id) on \"contacts\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('contacts') f WHERE f.\"table\" = 'users' AND f.on_delete = 'NO ACTION' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('user_id', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify foreign key (categoryTypeId) → category_types(id) on \"contacts\"",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list('contacts') f WHERE f.\"table\" = 'category_types' AND f.on_delete = 'NO ACTION' AND f.on_update = 'NO ACTION' GROUP BY f.id HAVING COUNT(*) = 1 AND SUM(CASE WHEN (f.\"from\", f.\"to\") IN (('categoryTypeId', 'id')) THEN 1 ELSE 0 END) = 1)"
+      },
+      {
+        "description": "verify \"contacts\" has exactly 2 foreign keys",
+        "sql": "SELECT (SELECT COUNT(DISTINCT id) FROM pragma_foreign_key_list('contacts')) = 2"
+      },
+      {
+        "description": "verify every value of \"user_id\" on \"contacts\" is stored as INTEGER",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"contacts\" WHERE typeof(\"user_id\") NOT IN ('null', 'integer'))",
+        "meta": {
+          "convertedColumn": {
+            "table": "contacts",
+            "column": "user_id",
+            "by": "conversion"
+          }
+        }
+      }
+    ]
+  }
+]

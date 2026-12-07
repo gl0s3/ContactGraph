@@ -70,7 +70,7 @@ export function useContactsPage() {
         await loadContacts();
       } catch (err) {
         console.error("Ошибка сохранения:", err);
-        setError("Не удалось сохранить контакт");
+        setError(err instanceof Error ? err.message : "Не удалось сохранить контакт");
       } finally {
         setSaving(false);
       }

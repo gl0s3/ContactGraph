@@ -1,19 +1,37 @@
 import { api } from "@/shared/api";
+import type { CategoryType } from "@/entities/category";
 import type { Contact, ContactFormValues } from "../model/contact";
 
-// The current contacts API accepts only scalar fields from the existing Contact schema.
+interface ContactResponse extends Omit<Contact, "phone" | "email" | "categories"> {
+  contactMethods: { id: number; value: string; type: { name: string } }[];
+  categories: { category: CategoryType }[];
+}
+
+function readContact({ contactMethods, categories, ...contact }: ContactResponse): Contact {
+  const methods = [...contactMethods].sort((first, second) => first.id - second.id);
+  return {
+    ...contact,
+    phone: methods.find(({ type }) => type.name === "Phone")?.value,
+    email: methods.find(({ type }) => type.name === "Email")?.value,
+    categories: categories.map(({ category }) => category),
+  };
+}
+
 function toPayload(values: ContactFormValues) {
   return {
     name: values.name.trim(),
     lastName: values.lastName.trim(),
     notes: values.notes.trim(),
+    phone: values.phone,
+    email: values.email.trim(),
+    categoryIds: values.categoryIds.map(Number),
   };
 }
 
 export async function fetchContacts(): Promise<Contact[]> {
-  const { data } = await api.get<Contact[]>("/contacts");
+  const { data } = await api.get<ContactResponse[]>("/contacts");
   if (!Array.isArray(data)) throw new Error("Сервер вернул неверный формат данных");
-  return data;
+  return data.map(readContact);
 }
 
 export async function createContact(values: ContactFormValues): Promise<void> {

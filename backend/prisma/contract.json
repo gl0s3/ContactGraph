@@ -4,6 +4,10 @@
   "target": "sqlite",
   "profileHash": "260b8608d1aacaf1f690779a6cff39a12947c599597c5ba464ca75b9e775df53",
   "roots": {
+    "categories": {
+      "model": "Category",
+      "namespace": "__unbound__"
+    },
     "category_types": {
       "model": "CategoryType",
       "namespace": "__unbound__"
@@ -35,15 +39,107 @@
     "relations": {
       "model": "Relation",
       "namespace": "__unbound__"
+    },
+    "users": {
+      "model": "User",
+      "namespace": "__unbound__"
     }
   },
   "domain": {
     "namespaces": {
       "__unbound__": {
         "models": {
+          "Category": {
+            "fields": {
+              "categoryId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              },
+              "contactId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "category": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "categoryId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "CategoryType",
+                  "namespace": "__unbound__"
+                }
+              },
+              "contact": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "contactId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Contact",
+                  "namespace": "__unbound__"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "categoryId": {
+                  "column": "category_id"
+                },
+                "contactId": {
+                  "column": "contact_id"
+                },
+                "id": {
+                  "column": "id"
+                }
+              },
+              "namespaceId": "__unbound__",
+              "table": "categories"
+            }
+          },
           "CategoryType": {
             "fields": {
+              "color": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              },
+              "isDefault": {
                 "nullable": false,
                 "type": {
                   "codecId": "sqlite/integer@1",
@@ -56,32 +152,64 @@
                   "codecId": "sqlite/text@1",
                   "kind": "scalar"
                 }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
-              "contacts": {
+              "categories": {
                 "cardinality": "1:N",
                 "on": {
                   "localFields": [
                     "id"
                   ],
                   "targetFields": [
-                    "categoryTypeId"
+                    "categoryId"
                   ]
                 },
                 "to": {
-                  "model": "Contact",
+                  "model": "Category",
+                  "namespace": "__unbound__"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
                   "namespace": "__unbound__"
                 }
               }
             },
             "storage": {
               "fields": {
+                "color": {
+                  "column": "color"
+                },
                 "id": {
                   "column": "id"
                 },
+                "isDefault": {
+                  "column": "is_default"
+                },
                 "name": {
                   "column": "name"
+                },
+                "userId": {
+                  "column": "user_id"
                 }
               },
               "namespaceId": "__unbound__",
@@ -94,13 +222,6 @@
                 "nullable": true,
                 "type": {
                   "codecId": "sqlite/text@1",
-                  "kind": "scalar"
-                }
-              },
-              "categoryTypeId": {
-                "nullable": true,
-                "type": {
-                  "codecId": "sqlite/integer@1",
                   "kind": "scalar"
                 }
               },
@@ -152,22 +273,28 @@
                   "codecId": "sqlite/datetime@1",
                   "kind": "scalar"
                 }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
-              "category": {
-                "cardinality": "N:1",
-                "nullable": true,
+              "categories": {
+                "cardinality": "1:N",
                 "on": {
                   "localFields": [
-                    "categoryTypeId"
+                    "id"
                   ],
                   "targetFields": [
-                    "id"
+                    "contactId"
                   ]
                 },
                 "to": {
-                  "model": "CategoryType",
+                  "model": "Category",
                   "namespace": "__unbound__"
                 }
               },
@@ -230,15 +357,28 @@
                   "model": "Relation",
                   "namespace": "__unbound__"
                 }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "__unbound__"
+                }
               }
             },
             "storage": {
               "fields": {
                 "address": {
                   "column": "address"
-                },
-                "categoryTypeId": {
-                  "column": "categoryTypeId"
                 },
                 "createdAt": {
                   "column": "created_at"
@@ -260,6 +400,9 @@
                 },
                 "updatedAt": {
                   "column": "updatedAt"
+                },
+                "userId": {
+                  "column": "user_id"
                 }
               },
               "namespaceId": "__unbound__",
@@ -359,10 +502,24 @@
                   "kind": "scalar"
                 }
               },
+              "isDefault": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              },
               "name": {
                 "nullable": false,
                 "type": {
                   "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
                   "kind": "scalar"
                 }
               }
@@ -382,6 +539,22 @@
                   "model": "ContactMethod",
                   "namespace": "__unbound__"
                 }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "__unbound__"
+                }
               }
             },
             "storage": {
@@ -389,8 +562,14 @@
                 "id": {
                   "column": "id"
                 },
+                "isDefault": {
+                  "column": "is_default"
+                },
                 "name": {
                   "column": "name"
+                },
+                "userId": {
+                  "column": "user_id"
                 }
               },
               "namespaceId": "__unbound__",
@@ -500,10 +679,24 @@
                   "kind": "scalar"
                 }
               },
+              "isDefault": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              },
               "name": {
                 "nullable": false,
                 "type": {
                   "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
                   "kind": "scalar"
                 }
               }
@@ -523,6 +716,22 @@
                   "model": "ImportantDate",
                   "namespace": "__unbound__"
                 }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "__unbound__"
+                }
               }
             },
             "storage": {
@@ -530,8 +739,14 @@
                 "id": {
                   "column": "id"
                 },
+                "isDefault": {
+                  "column": "is_default"
+                },
                 "name": {
                   "column": "name"
+                },
+                "userId": {
+                  "column": "user_id"
                 }
               },
               "namespaceId": "__unbound__",
@@ -657,10 +872,24 @@
                   "kind": "scalar"
                 }
               },
+              "isDefault": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              },
               "name": {
                 "nullable": false,
                 "type": {
                   "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
                   "kind": "scalar"
                 }
               }
@@ -680,6 +909,22 @@
                   "model": "Relation",
                   "namespace": "__unbound__"
                 }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "__unbound__"
+                }
               }
             },
             "storage": {
@@ -687,12 +932,175 @@
                 "id": {
                   "column": "id"
                 },
+                "isDefault": {
+                  "column": "is_default"
+                },
                 "name": {
                   "column": "name"
+                },
+                "userId": {
+                  "column": "user_id"
                 }
               },
               "namespaceId": "__unbound__",
               "table": "relation_types"
+            }
+          },
+          "User": {
+            "fields": {
+              "avatarUrl": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/datetime@1",
+                  "kind": "scalar"
+                }
+              },
+              "email": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "passwordHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/datetime@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "categoryTypes": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "CategoryType",
+                  "namespace": "__unbound__"
+                }
+              },
+              "contactMethodTypes": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "ContactMethodType",
+                  "namespace": "__unbound__"
+                }
+              },
+              "contacts": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Contact",
+                  "namespace": "__unbound__"
+                }
+              },
+              "importantDateTypes": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "ImportantDateType",
+                  "namespace": "__unbound__"
+                }
+              },
+              "relationTypes": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "RelationType",
+                  "namespace": "__unbound__"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "avatarUrl": {
+                  "column": "avatar_url"
+                },
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "email": {
+                  "column": "email"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "passwordHash": {
+                  "column": "password_hash"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "__unbound__",
+              "table": "users"
             }
           }
         }
@@ -704,8 +1112,113 @@
       "__unbound__": {
         "entries": {
           "table": {
+            "categories": {
+              "columns": {
+                "category_id": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": false
+                },
+                "contact_id": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "categories_contact_id_idx_f6f6ad79"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "contact_id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "categories"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "contacts"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "categories_category_id_idx_da7213d4"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "category_id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "categories"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "category_types"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "category_id"
+                  ],
+                  "name": "categories_category_id_idx_da7213d4",
+                  "prefix": "categories_category_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "contact_id"
+                  ],
+                  "name": "categories_contact_id_idx_f6f6ad79",
+                  "prefix": "categories_contact_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "category_id",
+                    "contact_id"
+                  ]
+                }
+              ]
+            },
             "category_types": {
               "columns": {
+                "color": {
+                  "codecId": "sqlite/text@1",
+                  "dataType": "sqlite/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "#228be6"
+                  },
+                  "nullable": false
+                },
                 "id": {
                   "codecId": "sqlite/integer@1",
                   "dataType": "sqlite/integer",
@@ -715,14 +1228,58 @@
                   },
                   "nullable": false
                 },
+                "is_default": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "default": {
+                    "kind": "literal",
+                    "value": "0"
+                  },
+                  "nullable": false
+                },
                 "name": {
                   "codecId": "sqlite/text@1",
                   "dataType": "sqlite/text",
                   "nullable": false
+                },
+                "user_id": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": false
                 }
               },
-              "foreignKeys": [],
-              "indexes": [],
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "category_types_user_id_idx_6c952402"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "user_id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "category_types"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "user_id"
+                  ],
+                  "name": "category_types_user_id_idx_6c952402",
+                  "prefix": "category_types_user_id_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -731,6 +1288,7 @@
               "uniques": [
                 {
                   "columns": [
+                    "user_id",
                     "name"
                   ]
                 }
@@ -747,14 +1305,58 @@
                   },
                   "nullable": false
                 },
+                "is_default": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "default": {
+                    "kind": "literal",
+                    "value": "0"
+                  },
+                  "nullable": false
+                },
                 "name": {
                   "codecId": "sqlite/text@1",
                   "dataType": "sqlite/text",
                   "nullable": false
+                },
+                "user_id": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": false
                 }
               },
-              "foreignKeys": [],
-              "indexes": [],
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "contact_method_types_user_id_idx_6c952402"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "user_id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "contact_method_types"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "user_id"
+                  ],
+                  "name": "contact_method_types_user_id_idx_6c952402",
+                  "prefix": "contact_method_types_user_id_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -763,6 +1365,7 @@
               "uniques": [
                 {
                   "columns": [
+                    "user_id",
                     "name"
                   ]
                 }
@@ -800,6 +1403,7 @@
                   "index": {
                     "name": "contact_methods_contact_id_idx_f6f6ad79"
                   },
+                  "onDelete": "cascade",
                   "source": {
                     "columns": [
                       "contact_id"
@@ -819,6 +1423,7 @@
                   "index": {
                     "name": "contact_methods_type_id_idx_907568e1"
                   },
+                  "onDelete": "cascade",
                   "source": {
                     "columns": [
                       "type_id"
@@ -867,11 +1472,6 @@
                   "dataType": "sqlite/text",
                   "nullable": true
                 },
-                "categoryTypeId": {
-                  "codecId": "sqlite/integer@1",
-                  "dataType": "sqlite/integer",
-                  "nullable": true
-                },
                 "created_at": {
                   "codecId": "sqlite/datetime@1",
                   "dataType": "sqlite/datetime",
@@ -914,16 +1514,22 @@
                   "codecId": "sqlite/datetime@1",
                   "dataType": "sqlite/datetime",
                   "nullable": false
+                },
+                "user_id": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": false
                 }
               },
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "contacts_categoryTypeId_idx_ff910a5e"
+                    "name": "contacts_user_id_idx_6c952402"
                   },
+                  "onDelete": "cascade",
                   "source": {
                     "columns": [
-                      "categoryTypeId"
+                      "user_id"
                     ],
                     "namespaceId": "__unbound__",
                     "tableName": "contacts"
@@ -933,17 +1539,17 @@
                       "id"
                     ],
                     "namespaceId": "__unbound__",
-                    "tableName": "category_types"
+                    "tableName": "users"
                   }
                 }
               ],
               "indexes": [
                 {
                   "columns": [
-                    "categoryTypeId"
+                    "user_id"
                   ],
-                  "name": "contacts_categoryTypeId_idx_ff910a5e",
-                  "prefix": "contacts_categoryTypeId_idx",
+                  "name": "contacts_user_id_idx_6c952402",
+                  "prefix": "contacts_user_id_idx",
                   "unique": false
                 }
               ],
@@ -965,14 +1571,58 @@
                   },
                   "nullable": false
                 },
+                "is_default": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "default": {
+                    "kind": "literal",
+                    "value": "0"
+                  },
+                  "nullable": false
+                },
                 "name": {
                   "codecId": "sqlite/text@1",
                   "dataType": "sqlite/text",
                   "nullable": false
+                },
+                "user_id": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": false
                 }
               },
-              "foreignKeys": [],
-              "indexes": [],
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "important_date_types_user_id_idx_6c952402"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "user_id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "important_date_types"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "user_id"
+                  ],
+                  "name": "important_date_types_user_id_idx_6c952402",
+                  "prefix": "important_date_types_user_id_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -981,6 +1631,7 @@
               "uniques": [
                 {
                   "columns": [
+                    "user_id",
                     "name"
                   ]
                 }
@@ -1023,6 +1674,7 @@
                   "index": {
                     "name": "important_dates_contact_id_idx_f6f6ad79"
                   },
+                  "onDelete": "cascade",
                   "source": {
                     "columns": [
                       "contact_id"
@@ -1042,6 +1694,7 @@
                   "index": {
                     "name": "important_dates_type_id_idx_907568e1"
                   },
+                  "onDelete": "cascade",
                   "source": {
                     "columns": [
                       "type_id"
@@ -1094,14 +1747,58 @@
                   },
                   "nullable": false
                 },
+                "is_default": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "default": {
+                    "kind": "literal",
+                    "value": "0"
+                  },
+                  "nullable": false
+                },
                 "name": {
                   "codecId": "sqlite/text@1",
                   "dataType": "sqlite/text",
                   "nullable": false
+                },
+                "user_id": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "nullable": false
                 }
               },
-              "foreignKeys": [],
-              "indexes": [],
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "relation_types_user_id_idx_6c952402"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "user_id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "relation_types"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "user_id"
+                  ],
+                  "name": "relation_types_user_id_idx_6c952402",
+                  "prefix": "relation_types_user_id_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -1110,6 +1807,7 @@
               "uniques": [
                 {
                   "columns": [
+                    "user_id",
                     "name"
                   ]
                 }
@@ -1152,6 +1850,7 @@
                   "index": {
                     "name": "relations_id1_idx_fbe90e91"
                   },
+                  "onDelete": "cascade",
                   "source": {
                     "columns": [
                       "id1"
@@ -1171,6 +1870,7 @@
                   "index": {
                     "name": "relations_id2_idx_0229a7ab"
                   },
+                  "onDelete": "cascade",
                   "source": {
                     "columns": [
                       "id2"
@@ -1190,6 +1890,7 @@
                   "index": {
                     "name": "relations_type_id_idx_907568e1"
                   },
+                  "onDelete": "cascade",
                   "source": {
                     "columns": [
                       "type_id"
@@ -1240,16 +1941,77 @@
                 ]
               },
               "uniques": []
+            },
+            "users": {
+              "columns": {
+                "avatar_url": {
+                  "codecId": "sqlite/text@1",
+                  "dataType": "sqlite/text",
+                  "nullable": true
+                },
+                "created_at": {
+                  "codecId": "sqlite/datetime@1",
+                  "dataType": "sqlite/datetime",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "email": {
+                  "codecId": "sqlite/text@1",
+                  "dataType": "sqlite/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "sqlite/text@1",
+                  "dataType": "sqlite/text",
+                  "nullable": false
+                },
+                "password_hash": {
+                  "codecId": "sqlite/text@1",
+                  "dataType": "sqlite/text",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "sqlite/datetime@1",
+                  "dataType": "sqlite/datetime",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "email"
+                  ]
+                }
+              ]
             }
           }
         },
         "id": "__unbound__"
       }
     },
-    "storageHash": "90697b338ec81a8d55a5754a2bc0fd2e1a254899bffac58d290b12f749f633db"
+    "storageHash": "d9e875ae3982fe23a25607abf25f1a41f8c83de3e8d0ee172c1a8300f610a3bb"
   },
   "execution": {
-    "executionHash": "eeb15bb7fe4d22e8088ec539159362314c86d90d4e3884077ce6b4b9589547e8",
+    "executionHash": "55ffdecf72e4c815f9d8d391a007a18a9c9a43cfe7d9be12cc8721bb300ffd5c",
     "mutations": {
       "defaults": [
         {
@@ -1278,6 +2040,21 @@
           },
           "ref": {
             "entry": "relations",
+            "field": "updatedAt",
+            "namespace": "__unbound__"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "users",
             "field": "updatedAt",
             "namespace": "__unbound__"
           }
