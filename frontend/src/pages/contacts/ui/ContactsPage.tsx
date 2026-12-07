@@ -27,6 +27,7 @@ export function ContactsPage() {
       <ContactForm
         key={page.formKey}
         initialValues={page.formValues}
+        categories={page.categories}
         isEditing={page.editingId !== null}
         saving={page.saving}
         onSubmit={page.saveContact}

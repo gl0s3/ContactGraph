@@ -118,44 +118,39 @@ app.post("/contacts", authenticateToken, async (req, res) => {
     const userId = res.locals.authUser.id;
     const body = req.body;
 
-    if (
-      typeof body !== "object" ||
-      body === null ||
-      Array.isArray(body)
-    ) {
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
       return res.status(400).json({
         error: "Некорректные данные",
       });
     }
 
-    const { name, secondName, lastName, address, notes } = body;
+    const { name, secondName, lastName, address, notes, phone, categoryIds } = body;
 
-    if (
-      typeof name !== "string" ||
-      name.trim().length === 0
-    ) {
+    if (typeof name !== "string" || name.trim().length === 0) {
       return res.status(400).json({
         error: "Имя обязательно",
       });
     }
 
-    const optionalFields = [
-      secondName,
-      lastName,
-      address,
-      notes,
-    ];
+    const optionalFields = [secondName, lastName, address, notes, phone];
 
     if (
       optionalFields.some(
-        (value) =>
-          value !== undefined &&
-          value !== null &&
-          typeof value !== "string",
+        (value) => value !== undefined && value !== null && typeof value !== "string",
       )
     ) {
       return res.status(400).json({
         error: "Некорректный формат дополнительных данных",
+      });
+    }
+
+    if (
+      categoryIds !== undefined &&
+      (!Array.isArray(categoryIds) ||
+        !categoryIds.every((id) => Number.isSafeInteger(id) && id > 0))
+    ) {
+      return res.status(400).json({
+        error: "categoryIds должен быть массивом положительных целых чисел",
       });
     }
 
@@ -165,6 +160,8 @@ app.post("/contacts", authenticateToken, async (req, res) => {
       lastName,
       address,
       notes,
+      phone,
+      categoryIds,
     });
 
     return res.status(201).json(newContact);
@@ -190,11 +187,7 @@ app.put("/contacts/:id", authenticateToken, async (req, res) => {
       });
     }
 
-    if (
-      typeof body !== "object" ||
-      body === null ||
-      Array.isArray(body)
-    ) {
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
       return res.status(400).json({
         error: "Некорректные данные",
       });
@@ -206,44 +199,43 @@ app.put("/contacts/:id", authenticateToken, async (req, res) => {
       "lastName",
       "address",
       "notes",
+      "phone",
+      "categoryIds",
     ];
 
-    if (Object.keys(body).some(
-      (key) => !allowedFields.includes(key),
-    )) {
+    if (Object.keys(body).some((key) => !allowedFields.includes(key))) {
       return res.status(400).json({
         error: "Переданы неизвестные поля",
       });
     }
 
-    const { name, secondName, lastName, address, notes } = body;
+    const { name, secondName, lastName, address, notes, phone, categoryIds } = body;
 
-    if (
-      name !== undefined &&
-      (typeof name !== "string" || name.trim().length === 0)
-    ) {
+    if (name !== undefined && (typeof name !== "string" || name.trim().length === 0)) {
       return res.status(400).json({
         error: "Имя должно быть непустой строкой",
       });
     }
 
-    const optionalFields = [
-      secondName,
-      lastName,
-      address,
-      notes,
-    ];
+    const optionalFields = [secondName, lastName, address, notes, phone];
 
     if (
       optionalFields.some(
-        (value) =>
-          value !== undefined &&
-          value !== null &&
-          typeof value !== "string",
+        (value) => value !== undefined && value !== null && typeof value !== "string",
       )
     ) {
       return res.status(400).json({
         error: "Некорректный формат дополнительных данных",
+      });
+    }
+
+    if (
+      categoryIds !== undefined &&
+      (!Array.isArray(categoryIds) ||
+        !categoryIds.every((cid) => Number.isSafeInteger(cid) && cid > 0))
+    ) {
+      return res.status(400).json({
+        error: "categoryIds должен быть массивом положительных целых чисел",
       });
     }
 
@@ -253,6 +245,8 @@ app.put("/contacts/:id", authenticateToken, async (req, res) => {
       ...(lastName !== undefined ? { lastName } : {}),
       ...(address !== undefined ? { address } : {}),
       ...(notes !== undefined ? { notes } : {}),
+      ...(phone !== undefined ? { phone } : {}),
+      ...(categoryIds !== undefined ? { categoryIds } : {}),
     };
 
     if (Object.keys(data).length === 0) {
@@ -261,11 +255,7 @@ app.put("/contacts/:id", authenticateToken, async (req, res) => {
       });
     }
 
-    const updatedContact = await updateContact(
-      id,
-      userId,
-      data,
-    );
+    const updatedContact = await updateContact(id, userId, data);
 
     if (!updatedContact) {
       return res.status(404).json({
@@ -342,18 +332,9 @@ const SQLITE_CONSTRAINT_PRIMARYKEY = 1555;
 app.post("/relations", authenticateToken, async (req, res) => {
   const userId = res.locals.authUser.id;
 
-  const {
-    id1,
-    id2,
-    typeId,
-    bidirectional = false,
-  } = req.body ?? {};
+  const { id1, id2, typeId, bidirectional = false } = req.body ?? {};
 
-  if (
-    ![id1, id2, typeId].every(
-      (id) => Number.isSafeInteger(id) && id > 0,
-    )
-  ) {
+  if (![id1, id2, typeId].every((id) => Number.isSafeInteger(id) && id > 0)) {
     return res.status(400).json({
       error: "Поля id1, id2 и typeId должны быть положительными целыми числами",
     });
@@ -375,10 +356,7 @@ app.post("/relations", authenticateToken, async (req, res) => {
     const data = { id1, id2, typeId };
 
     if (bidirectional) {
-      const relations = await createBidirectionalRelation(
-        userId,
-        data,
-      );
+      const relations = await createBidirectionalRelation(userId, data);
 
       if (relations.length === 0) {
         return res.status(409).json({
@@ -401,10 +379,7 @@ app.post("/relations", authenticateToken, async (req, res) => {
 
     const cause = error instanceof Error ? error.cause : undefined;
 
-    const code =
-      cause instanceof Error && "errcode" in cause
-        ? cause.errcode
-        : undefined;
+    const code = cause instanceof Error && "errcode" in cause ? cause.errcode : undefined;
 
     if (code === SQLITE_CONSTRAINT_FOREIGNKEY) {
       return res.status(404).json({
@@ -441,29 +416,14 @@ type DictionaryUpdateData = {
 
 type DictionaryFunctions = {
   getAll: (userId: number) => Promise<unknown>;
-
-  create: (
-    data: DictionaryCreateData,
-  ) => Promise<unknown>;
-
-  update: (
-    id: number,
-    userId: number,
-    data: DictionaryUpdateData,
-  ) => Promise<unknown>;
-
-  remove: (
-    id: number,
-    userId: number,
-  ) => Promise<unknown>;
+  create: (data: DictionaryCreateData) => Promise<unknown>;
+  update: (id: number, userId: number, data: DictionaryUpdateData) => Promise<unknown>;
+  remove: (id: number, userId: number) => Promise<unknown>;
 };
 
 // Проверка HEX-цвета.
 function isValidColor(color: unknown): color is string {
-  return (
-    typeof color === "string" &&
-    /^#[0-9a-fA-F]{6}$/.test(color)
-  );
+  return typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color);
 }
 
 function registerDictionaryRoutes(
@@ -497,20 +457,13 @@ function registerDictionaryRoutes(
       const name = req.body?.name;
       const color = req.body?.color;
 
-      if (
-        typeof name !== "string" ||
-        name.trim().length === 0
-      ) {
+      if (typeof name !== "string" || name.trim().length === 0) {
         return res.status(400).json({
           error: "Поле name обязательно и должно быть непустой строкой",
         });
       }
 
-      if (
-        options.supportsColor &&
-        color !== undefined &&
-        !isValidColor(color)
-      ) {
+      if (options.supportsColor && color !== undefined && !isValidColor(color)) {
         return res.status(400).json({
           error: "Цвет должен иметь формат #RRGGBB",
         });
@@ -519,9 +472,7 @@ function registerDictionaryRoutes(
       const data: DictionaryCreateData = {
         name: name.trim(),
         userId,
-        ...(options.supportsColor && color !== undefined
-          ? { color: color.toLowerCase() }
-          : {}),
+        ...(options.supportsColor && color !== undefined ? { color: color.toLowerCase() } : {}),
       };
 
       const item = await functions.create(data);
@@ -552,20 +503,13 @@ function registerDictionaryRoutes(
         });
       }
 
-      if (
-        typeof name !== "string" ||
-        name.trim().length === 0
-      ) {
+      if (typeof name !== "string" || name.trim().length === 0) {
         return res.status(400).json({
           error: "Поле name обязательно и должно быть непустой строкой",
         });
       }
 
-      if (
-        options.supportsColor &&
-        color !== undefined &&
-        !isValidColor(color)
-      ) {
+      if (options.supportsColor && color !== undefined && !isValidColor(color)) {
         return res.status(400).json({
           error: "Цвет должен иметь формат #RRGGBB",
         });
@@ -573,9 +517,7 @@ function registerDictionaryRoutes(
 
       const data: DictionaryUpdateData = {
         name: name.trim(),
-        ...(options.supportsColor && color !== undefined
-          ? { color: color.toLowerCase() }
-          : {}),
+        ...(options.supportsColor && color !== undefined ? { color: color.toLowerCase() } : {}),
       };
 
       const item = await functions.update(id, userId, data);
@@ -642,9 +584,7 @@ registerDictionaryRoutes(
     update: updateCategoryType,
     remove: deleteCategoryType,
   },
-  {
-    supportsColor: true,
-  },
+  { supportsColor: true },
 );
 
 // Типы отношений.
