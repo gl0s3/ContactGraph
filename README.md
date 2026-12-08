@@ -39,8 +39,6 @@ ContactGraph/
 └── README.md
 ```
 
-
-
 ## Установка и запуск через Docker
 
 Docker — рекомендуемый способ запуска ContactGraph. Он обеспечивает одинаковое окружение для всех разработчиков независимо от операционной системы.
@@ -49,36 +47,47 @@ Docker — рекомендуемый способ запуска ContactGraph. 
 
 ### 1. Установка Docker
 
-#### Windows
-
-1. Установите [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/).
-2. При необходимости установите или обновите WSL 2:
-
-   ```powershell
-   wsl --install
-   wsl --update
-   ```
-
-3. Перезагрузите компьютер, если это потребуется.
-4. Запустите Docker Desktop.
-5. Убедитесь, что используется WSL 2 Backend и режим Linux-контейнеров.
-
-#### macOS
-
-1. Установите [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/).
-2. Выберите версию для своего процессора: Apple Silicon или Intel.
-3. Запустите Docker Desktop.
-
-#### Linux — Arch Linux
+#### Arch Linux
 
 ```bash
-sudo pacman -Syu docker docker-compose docker-buildx
+sudo pacman -Syu docker docker-compose docker-buildx git
 sudo systemctl enable --now docker
 ```
 
-#### Linux — Ubuntu, Debian, Fedora и другие дистрибутивы
+#### Ubuntu
 
-Установите Docker Engine, Docker Compose Plugin и Buildx согласно [официальной документации Docker](https://docs.docker.com/engine/install/).
+Установите Docker из [официального APT-репозитория](https://docs.docker.com/engine/install/ubuntu/).
+
+```bash
+sudo apt update
+sudo apt install -y ca-certificates curl git
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+```
+
+Добавьте репозиторий Docker:
+
+```bash
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+```
+
+Установите Docker Engine, Compose и Buildx:
+
+```bash
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+```
+
+Если Docker уже установлен из другого источника, сначала проверьте наличие конфликтующих пакетов по официальной инструкции.
 
 #### Настройка прав доступа на Linux
 
@@ -121,16 +130,8 @@ cd ContactGraph
 
 Скопируйте `backend/.env.example` в `backend/.env`.
 
-**Linux и macOS:**
-
 ```bash
 cp backend/.env.example backend/.env
-```
-
-**Windows (PowerShell):**
-
-```powershell
-Copy-Item backend/.env.example backend/.env
 ```
 
 Сгенерируйте JWT-секрет:
@@ -294,9 +295,7 @@ docker info
 
 #### Cannot connect to the Docker daemon
 
-На Windows и macOS убедитесь, что запущен Docker Desktop.
-
-На Linux проверьте состояние Docker:
+Проверьте состояние Docker:
 
 ```bash
 systemctl status docker
@@ -344,11 +343,6 @@ docker compose logs frontend
 ---
 
 ## Установка и запуск без Docker
-
-Для работы без Docker необходимы Node.js 22.18+, 24.11+ или 26+, npm и Git.
-
-
-## Установка и запуск вручную
 
 Для работы необходимы Node.js 22.18+, 24.11+ или 26+, npm и Git.
 
