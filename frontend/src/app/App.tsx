@@ -4,6 +4,7 @@ import "@mantine/core/styles.css";
 import "./styles/global.css";
 import { AuthPage } from "@/pages/auth";
 import { ContactsPage } from "@/pages/contacts";
+import { ArcadeEffects } from "@/shared/ui/arcade-effects";
 import { useSession } from "./useSession";
 
 function AppContent() {
@@ -45,6 +46,7 @@ export default function App() {
   return (
     <MantineProvider defaultColorScheme="auto">
       <AppContent />
+      <ArcadeEffects />
     </MantineProvider>
   );
 }
