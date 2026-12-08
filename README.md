@@ -39,7 +39,316 @@ ContactGraph/
 └── README.md
 ```
 
-## Установка и запуск
+
+
+## Установка и запуск через Docker
+
+Docker — рекомендуемый способ запуска ContactGraph. Он обеспечивает одинаковое окружение для всех разработчиков независимо от операционной системы.
+
+При использовании Docker не требуется отдельно устанавливать Node.js, npm, Prisma и SQLite.
+
+### 1. Установка Docker
+
+#### Windows
+
+1. Установите [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/).
+2. При необходимости установите или обновите WSL 2:
+
+   ```powershell
+   wsl --install
+   wsl --update
+   ```
+
+3. Перезагрузите компьютер, если это потребуется.
+4. Запустите Docker Desktop.
+5. Убедитесь, что используется WSL 2 Backend и режим Linux-контейнеров.
+
+#### macOS
+
+1. Установите [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/).
+2. Выберите версию для своего процессора: Apple Silicon или Intel.
+3. Запустите Docker Desktop.
+
+#### Linux — Arch Linux
+
+```bash
+sudo pacman -Syu docker docker-compose docker-buildx
+sudo systemctl enable --now docker
+```
+
+#### Linux — Ubuntu, Debian, Fedora и другие дистрибутивы
+
+Установите Docker Engine, Docker Compose Plugin и Buildx согласно [официальной документации Docker](https://docs.docker.com/engine/install/).
+
+#### Настройка прав доступа на Linux
+
+Для запуска Docker без `sudo` выполните:
+
+```bash
+sudo groupadd -f docker
+sudo usermod -aG docker "$USER"
+newgrp docker
+```
+
+Выйдите из пользовательского сеанса и войдите обратно либо перезагрузите компьютер, чтобы изменения применились ко всем приложениям.
+
+> [!WARNING]
+> Группа `docker` предоставляет привилегии уровня root. Не изменяйте права Docker-сокета через `chmod 777`.
+
+### 2. Проверка установки
+
+```bash
+docker --version
+docker compose version
+docker info
+docker run --rm hello-world
+```
+
+Если все команды выполняются без ошибок, Docker готов к работе.
+
+### 3. Клонирование репозитория
+
+Для клонирования потребуется [Git](https://git-scm.com/downloads).
+
+```bash
+git clone https://github.com/gl0s3/ContactGraph.git
+cd ContactGraph
+```
+
+Все последующие команды выполняются из корневой директории проекта.
+
+### 4. Настройка окружения
+
+Скопируйте `backend/.env.example` в `backend/.env`.
+
+**Linux и macOS:**
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+**Windows (PowerShell):**
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+```
+
+Сгенерируйте JWT-секрет:
+
+```bash
+docker run --rm node:24-bookworm-slim node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Запишите полученное значение в файл `backend/.env`:
+
+```dotenv
+JWT_SECRET=your_generated_secret
+```
+
+Секрет должен занимать не менее 32 байт.
+
+> [!IMPORTANT]
+> Каждый разработчик использует собственный JWT-секрет. Не публикуйте файл `.env` в репозитории.
+
+### 5. Сборка и запуск
+
+Проверьте конфигурацию Docker Compose:
+
+```bash
+docker compose config --quiet
+```
+
+Соберите и запустите приложение:
+
+```bash
+docker compose up --build
+```
+
+При первом запуске Docker автоматически:
+
+- Загружает необходимые базовые образы.
+- Устанавливает зависимости frontend и backend.
+- Собирает Docker-образы приложения.
+- Создаёт внутреннюю сеть контейнеров.
+- Создаёт постоянное хранилище SQLite.
+- Выполняет миграции базы данных.
+- Запускает Express и Vite.
+
+После запуска:
+
+| Сервис   | Адрес                                      |
+| -------- | ------------------------------------------ |
+| Frontend | [http://localhost:5173](http://localhost:5173) |
+| Backend  | [http://localhost:3000](http://localhost:3000) |
+
+Для остановки приложения нажмите `Ctrl+C`.
+
+Для запуска в фоновом режиме:
+
+```bash
+docker compose up -d
+```
+
+### 6. Архитектура Docker
+
+```mermaid
+flowchart TD
+    Browser["Browser"]
+
+    subgraph Docker["Docker Compose"]
+        Frontend["Frontend — React + Vite"]
+        Backend["Backend — Express + Prisma"]
+        Database[("SQLite — Docker Volume")]
+
+        Frontend -->|"/api → backend:3000"| Backend
+        Backend --> Database
+    end
+
+    Browser -->|"localhost:5173"| Frontend
+```
+
+Frontend и backend работают в отдельных контейнерах и взаимодействуют через внутреннюю сеть Docker Compose.
+
+### 7. Команды Docker
+
+| Команда                              | Назначение                         |
+| ------------------------------------ | ---------------------------------- |
+| `docker compose build`               | Сборка образов                     |
+| `docker compose up`                  | Запуск приложения                  |
+| `docker compose up -d`               | Запуск в фоновом режиме            |
+| `docker compose up --build`           | Пересборка и запуск                |
+| `docker compose down`                | Остановка и удаление контейнеров   |
+| `docker compose ps`                  | Статус контейнеров                 |
+| `docker compose logs -f`             | Просмотр логов                     |
+| `docker compose logs -f backend`     | Просмотр логов backend             |
+| `docker compose logs -f frontend`    | Просмотр логов frontend            |
+| `docker compose restart`             | Перезапуск контейнеров             |
+| `docker compose restart backend`     | Перезапуск backend                 |
+| `docker compose exec backend sh`     | Терминал внутри backend            |
+| `docker compose exec frontend sh`    | Терминал внутри frontend           |
+| `docker compose images`              | Список образов проекта             |
+| `docker compose build --no-cache`    | Полная пересборка образов          |
+| `docker stats`                       | Мониторинг ресурсов контейнеров    |
+
+### 8. Разработка с использованием Docker
+
+Для разработки используйте любой удобный редактор кода, например VS Code.
+
+Исходный код frontend и backend подключён к контейнерам через bind mounts. Изменения в директориях `src` автоматически применяются без пересборки образов.
+
+Поддерживается:
+
+- Hot Module Replacement (HMR) для frontend.
+- Автоматический перезапуск backend при изменении исходного кода.
+- Просмотр логов обоих сервисов.
+- Независимая локальная база данных.
+- Изоляция зависимостей.
+
+При изменении зависимостей, миграций, Dockerfile или конфигурации приложения необходимо пересобрать образы:
+
+```bash
+docker compose up --build
+```
+
+Для удобной работы с Docker в VS Code рекомендуется установить расширение [Container Tools](https://marketplace.visualstudio.com/items?itemName=ms-azuretools.vscode-containers).
+
+### 9. Хранение данных
+
+База данных SQLite хранится в именованном Docker volume и сохраняется после остановки или удаления контейнеров.
+
+```bash
+docker compose down
+```
+
+Данные пользователей при этом сохраняются.
+
+> [!CAUTION]
+> Команда `docker compose down -v` удаляет также Docker volumes, включая базу данных. Используйте её только при необходимости полного сброса данных.
+
+При запуске через Docker используется отдельная база данных. Существующая локальная база `backend/contacts.db` автоматически не импортируется.
+
+Каждый разработчик имеет собственную локальную базу данных.
+
+### 10. Обновление проекта
+
+После получения изменений из репозитория выполните:
+
+```bash
+git pull
+docker compose up --build
+```
+
+### 11. Решение распространённых проблем
+
+#### Permission denied
+
+Если Docker сообщает об отсутствии прав доступа к `/var/run/docker.sock`, выполните:
+
+```bash
+sudo usermod -aG docker "$USER"
+newgrp docker
+docker info
+```
+
+Для постоянного применения прав выйдите из пользовательского сеанса и войдите обратно.
+
+#### Cannot connect to the Docker daemon
+
+На Windows и macOS убедитесь, что запущен Docker Desktop.
+
+На Linux проверьте состояние Docker:
+
+```bash
+systemctl status docker
+```
+
+При необходимости запустите Docker:
+
+```bash
+sudo systemctl start docker
+```
+
+#### Port is already allocated
+
+Убедитесь, что порты `3000` и `5173` не используются другими приложениями, включая ContactGraph, запущенный через npm.
+
+#### JWT_SECRET отсутствует или слишком короткий
+
+Проверьте наличие файла `backend/.env` и корректность значения `JWT_SECRET`.
+
+#### Ошибка сборки образов
+
+Попробуйте выполнить повторную сборку без использования кэша:
+
+```bash
+docker compose build --no-cache
+docker compose up
+```
+
+#### Backend не запускается
+
+Проверьте логи backend:
+
+```bash
+docker compose logs backend
+```
+
+#### Frontend не запускается
+
+Проверьте логи frontend:
+
+```bash
+docker compose logs frontend
+```
+
+---
+
+## Установка и запуск без Docker
+
+Для работы без Docker необходимы Node.js 22.18+, 24.11+ или 26+, npm и Git.
+
+
+## Установка и запуск вручную
 
 Для работы необходимы Node.js 22.18+, 24.11+ или 26+, npm и Git.
 

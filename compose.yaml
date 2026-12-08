@@ -1,0 +1,58 @@
+
+name: contactgraph
+
+services:
+  backend:
+    build:
+      context: ./backend
+    init: true
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      PORT: "3000"
+      CONTACTGRAPH_DB_PATH: /data/contacts.db
+
+    ports:
+      - "127.0.0.1:3000:3000"
+
+    volumes:
+      - database:/data
+      - ./backend/src:/app/src:ro
+
+    command: >
+      sh -c "npm run db:migrate && npm run dev"
+
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/auth/me').then(r => process.exit(r.status === 401 ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+    init: true
+
+    environment:
+      BACKEND_URL: http://backend:3000
+
+    ports:
+      - "127.0.0.1:5173:5173"
+
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/public:/app/public:ro
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  database:
