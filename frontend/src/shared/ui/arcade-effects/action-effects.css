@@ -1,0 +1,13 @@
+.cg-action { position:absolute; width:0; height:0; pointer-events:none; color:var(--fx); }
+.cg-action-ring { position:absolute; width:34px; height:34px; left:-17px; top:-17px; border:2px solid currentColor; border-radius:50%; box-shadow:0 0 12px currentColor,inset 0 0 12px currentColor; animation:cg-action-wave .75s var(--delay) ease-out both; }
+.cg-action-spark { position:absolute; width:10px; height:4px; background:currentColor; border-radius:2px; box-shadow:0 0 9px currentColor; animation:cg-action-fly .85s cubic-bezier(.15,.7,.25,1) both; }
+.cg-action-label { position:absolute; left:0; top:0; white-space:nowrap; font:900 clamp(14px,2.4vw,25px)/1.2 system-ui,sans-serif; letter-spacing:.06em; text-shadow:2px 2px #172033,-1px -1px #172033,0 0 12px currentColor; animation:cg-action-caption 1.05s ease-out both; }
+.cg-action-sprite { position:absolute; width:144px; height:144px; max-width:none; left:-72px; top:-72px; image-rendering:pixelated; animation:cg-action-pop .7s ease-out both; }
+.cg-action-focus .cg-action-ring { width:20px; height:20px; left:-10px; top:-10px; }
+.cg-action-theme .cg-action-ring,.cg-action-portal .cg-action-ring { border-style:dashed; width:100px; height:100px; left:-50px; top:-50px; }
+.cg-action-error .cg-action-label { text-decoration:underline; }
+@keyframes cg-action-wave { 0% { transform:scale(.3); opacity:.95; } 100% { transform:scale(4); opacity:0; } }
+@keyframes cg-action-fly { 0% { transform:translate(0,0) rotate(var(--angle)) scale(.5); opacity:.95; } 100% { transform:translate(var(--dx),var(--dy)) rotate(var(--angle)) scale(.1); opacity:0; } }
+@keyframes cg-action-caption { 0% { transform:translate(-50%,10px) scale(.5); opacity:0; } 18% { transform:translate(-50%,-20px) scale(1.1); opacity:1; } 65% { opacity:1; } 100% { transform:translate(-50%,-72px) scale(.9); opacity:0; } }
+@keyframes cg-action-pop { 0% { transform:scale(.2); opacity:0; } 20% { transform:scale(1.1); opacity:1; } 100% { transform:scale(1.6); opacity:0; } }
+@media (prefers-reduced-motion: reduce) { .cg-action { display:none !important; } }

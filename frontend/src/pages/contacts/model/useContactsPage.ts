@@ -66,6 +66,7 @@ export function useContactsPage() {
         } else {
           await updateContact(editingId, values);
         }
+        document.dispatchEvent(new CustomEvent("cg-action-effect", { detail: "success" }));
         resetForm();
         await loadContacts();
       } catch (err) {
@@ -83,6 +84,7 @@ export function useContactsPage() {
       if (!window.confirm("Удалить контакт?")) return;
       try {
         await deleteContact(id);
+        document.dispatchEvent(new CustomEvent("cg-action-effect", { detail: "delete" }));
         if (editingId === id) resetForm();
         await loadContacts();
       } catch (err) {

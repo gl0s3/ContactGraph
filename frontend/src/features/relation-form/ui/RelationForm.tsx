@@ -109,6 +109,7 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
         bidirectional: direction === "two-way",
       });
 
+      document.dispatchEvent(new CustomEvent("cg-action-effect", { detail: "success" }));
       onCreated();
 
       setId1(null);

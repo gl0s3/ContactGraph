@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import explosionUrl from "./explosion.png";
 import "./arcade-effects.css";
+import { installActionEffects } from "./action-effects";
 
 const preferenceKey = "contactgraph.arcade-effects";
 const maxBursts = 8;
@@ -64,6 +65,7 @@ export function ArcadeEffects() {
     if (!enabled || !layer) return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const stopActionEffects = installActionEffects(layer, motion);
     const active = new Map<HTMLDivElement, number>();
     let lastClick = -Infinity;
     let combo = 0;
@@ -113,6 +115,7 @@ export function ArcadeEffects() {
     document.addEventListener("click", handleClick, { capture: true, passive: true });
     motion.addEventListener("change", handleMotionChange);
     return () => {
+      stopActionEffects();
       document.removeEventListener("click", handleClick, true);
       motion.removeEventListener("change", handleMotionChange);
       clear();
