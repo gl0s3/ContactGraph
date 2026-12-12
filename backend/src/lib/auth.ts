@@ -1,6 +1,7 @@
 import "dotenv/config";
 
-import type { RequestHandler } from "express";
+import { randomUUID } from "node:crypto";
+import type { Request, Response, RequestHandler } from "express";
 import { SignJWT, jwtVerify } from "jose";
 
 import { db } from "../../prisma/db";
@@ -47,15 +48,49 @@ export interface AuthUser {
 
 // ==================== TOKEN ====================
 
-async function createToken(userId: number): Promise<string> {
-  return await new SignJWT({})
+// A single backend process owns the session registry. Restarting it signs everyone out.
+const sessions = new Map<string, { userId: number; expires: number; browser: boolean }>();
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, session] of sessions) if (session.expires <= now) sessions.delete(id);
+}, 60000).unref();
+
+const cookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict",
+  path: "/api",
+} as const;
+
+export async function sendSession(req: Request, res: Response, user: AuthUser) {
+  const id = randomUUID();
+  const token = await new SignJWT({})
     .setProtectedHeader({ alg: "HS256" })
-    .setSubject(String(userId))
+    .setJti(id)
+    .setSubject(String(user.id))
     .setIssuer(JWT_ISSUER)
     .setAudience(JWT_AUDIENCE)
     .setIssuedAt()
     .setExpirationTime(TOKEN_EXPIRES_IN)
     .sign(JWT_SECRET);
+  const browser = req.get("X-Session-Mode") === "cookie";
+  const ttl = TOKEN_EXPIRES_SECONDS * 1000;
+  sessions.set(id, { userId: user.id, expires: Date.now() + ttl, browser });
+  if (browser) {
+    res.cookie("cg_" + id, token, { ...cookieOptions, maxAge: ttl });
+    return res.json({ user, sessionId: id, expiresIn: TOKEN_EXPIRES_SECONDS });
+  }
+  return res.json({ user, token, tokenType: "Bearer", expiresIn: TOKEN_EXPIRES_SECONDS });
+}
+
+export function revokeSession(res: Response, all = false) {
+  const id = res.locals.sessionId;
+  if (sessions.get(id)?.browser) res.clearCookie("cg_" + id, cookieOptions);
+  sessions.delete(id);
+  if (all) {
+    for (const [key, session] of sessions)
+      if (session.userId === res.locals.authUser.id) sessions.delete(key);
+  }
 }
 
 // ==================== REGISTER ====================
@@ -132,18 +167,7 @@ export async function registerUser(body: unknown) {
     return created;
   });
 
-  const token = await createToken(user.id);
-
-  return {
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-    },
-    token,
-    tokenType: "Bearer",
-    expiresIn: TOKEN_EXPIRES_SECONDS,
-  };
+  return { id: user.id, name: user.name, email: user.email };
 }
 
 // ==================== LOGIN ====================
@@ -179,43 +203,26 @@ export async function loginUser(body: unknown) {
     throw new AuthError(401, "Неверный email или пароль");
   }
 
-  const token = await createToken(user.id);
-
-  return {
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-    },
-    token,
-    tokenType: "Bearer",
-    expiresIn: TOKEN_EXPIRES_SECONDS,
-  };
+  return { id: user.id, name: user.name, email: user.email };
 }
 
 // ==================== AUTH MIDDLEWARE ====================
 
 export const authenticateToken: RequestHandler = async (req, res, next) => {
-  const authorization = req.headers.authorization;
-
-  if (!authorization) {
-    return res.status(401).json({
-      error: "Требуется авторизация",
-    });
-  }
-
-  const parts = authorization.trim().split(/\s+/);
-
-  if (parts.length !== 2 || parts[0] !== "Bearer" || !parts[1]) {
-    return res.status(401).json({
-      error: "Некорректный формат токена",
-    });
-  }
+  const sessionId = req.get("X-Session-Id");
+  const prefix = "cg_" + sessionId + "=";
+  const token = sessionId
+    ? req.headers.cookie
+        ?.split(/;\s*/)
+        .find((part) => part.startsWith(prefix))
+        ?.slice(prefix.length)
+    : /^Bearer\s+(\S+)$/.exec(req.headers.authorization ?? "")?.[1];
+  if (!token) return res.status(401).json({ error: "Требуется авторизация" });
 
   let userId: number;
 
   try {
-    const { payload } = await jwtVerify(parts[1], JWT_SECRET, {
+    const { payload } = await jwtVerify(token, JWT_SECRET, {
       algorithms: ["HS256"],
       issuer: JWT_ISSUER,
       audience: JWT_AUDIENCE,
@@ -223,6 +230,17 @@ export const authenticateToken: RequestHandler = async (req, res, next) => {
 
     userId = Number(payload.sub);
 
+    const active = payload.jti && sessions.get(payload.jti);
+    if (
+      !active ||
+      active.userId !== userId ||
+      active.expires <= Date.now() ||
+      active.browser !== Boolean(sessionId) ||
+      (sessionId && sessionId !== payload.jti)
+    ) {
+      throw new Error("Сеанс завершён");
+    }
+    res.locals.sessionId = payload.jti;
     if (!Number.isSafeInteger(userId) || userId <= 0) {
       throw new Error("Некорректный user ID");
     }

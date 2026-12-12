@@ -27,6 +27,7 @@
     "start": "tsx src/server.ts",
     "db:migrate": "prisma db migrate",
     "lint": "eslint src",
-    "postinstall": "prisma skills sync || exit 0"
+    "postinstall": "prisma skills sync || exit 0",
+    "test": "node --import tsx --test test/*.test.mjs"
   }
 }

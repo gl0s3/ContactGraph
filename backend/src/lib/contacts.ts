@@ -257,22 +257,18 @@ async function checkRelationOwnership(userId: number, data: RelationData) {
 
 // Получение только связей текущего пользователя.
 export async function getAllRelations(userId: number) {
-  const [contacts, relationTypes, relations] = await Promise.all([
+  const [contacts, types] = await Promise.all([
     db.orm.Contact.where({ userId }).all(),
-
     db.orm.RelationType.where({ userId }).all(),
-
-    db.orm.Relation.include("type").all(),
   ]);
-
-  const contactIds = new Set(contacts.map((contact) => contact.id));
-
-  const typeIds = new Set(relationTypes.map((type) => type.id));
-
-  return relations.filter(
-    (relation) =>
-      contactIds.has(relation.id1) && contactIds.has(relation.id2) && typeIds.has(relation.typeId),
-  );
+  if (!contacts.length || !types.length) return [];
+  const ids = contacts.map(({ id }) => id);
+  const typeIds = types.map(({ id }) => id);
+  return db.orm.Relation.where((relation) =>
+    and(relation.id1.in(ids), relation.id2.in(ids), relation.typeId.in(typeIds)),
+  )
+    .include("type")
+    .all();
 }
 
 // Создание направленной связи.

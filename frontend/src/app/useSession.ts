@@ -1,3 +1,4 @@
+import { api } from "@/shared/api";
 import { useEffect, useState } from "react";
 import { getCurrentUser, type AuthResult, type User } from "@/entities/session";
 import {
@@ -23,19 +24,19 @@ export function useSession() {
     const stored = readSessionToken();
     if (!stored) return;
     if (stored.expiresAt <= Date.now()) {
-      clearSessionToken(stored.token);
+      clearSessionToken(stored.sessionId);
       return;
     }
 
     const controller = new AbortController();
     void getCurrentUser(controller.signal)
       .then((user) => {
-        if (!controller.signal.aborted && readSessionToken()?.token === stored.token) {
+        if (!controller.signal.aborted && readSessionToken()?.sessionId === stored.sessionId) {
           setSession({ status: "authenticated", user, expiresAt: stored.expiresAt });
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted && readSessionToken()?.token === stored.token) {
+        if (!controller.signal.aborted && readSessionToken()?.sessionId === stored.sessionId) {
           setSession({ status: "error" });
         }
       });
@@ -53,12 +54,21 @@ export function useSession() {
 
   return {
     session,
-    signIn({ user, token, expiresIn }: AuthResult) {
+    signIn({ user, sessionId, expiresIn }: AuthResult) {
       const expiresAt = Date.now() + expiresIn * 1000;
-      storeSessionToken({ token, expiresAt });
+      storeSessionToken({ sessionId, expiresAt });
       setSession({ status: "authenticated", user, expiresAt });
     },
-    signOut: () => clearSessionToken(),
+    signOut() {
+      const current = readSessionToken();
+      if (current)
+        void api
+          .post("/auth/logout", null, {
+            headers: { "X-Session-Id": current.sessionId },
+          })
+          .catch(() => undefined);
+      clearSessionToken();
+    },
     retry() {
       if (!readSessionToken()) {
         setSession({ status: "guest" });
