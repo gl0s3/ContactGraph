@@ -51,7 +51,7 @@ function createBurst(x: number, y: number, combo: number): HTMLDivElement {
   text.className = "cg-fx-word";
   text.textContent = combo > 1 ? `COMBO ×${combo}` : phrases[Math.floor(Math.random() * phrases.length)];
   // Keep the caption away from the top of the viewport.
-  if (y < 65) text.classList.add("cg-fx-word-below");
+  if (y < 140) text.classList.add("cg-fx-word-below");
   burst.append(text);
   return burst;
 }

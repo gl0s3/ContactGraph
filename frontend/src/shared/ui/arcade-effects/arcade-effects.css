@@ -10,6 +10,7 @@
 
 .cg-fx-burst {
   position: absolute;
+  transform: scale(2);
   width: 0;
   height: 0;
   pointer-events: none;
@@ -36,8 +37,8 @@
 
 .cg-fx-particle {
   position: absolute;
-  width: 7px;
-  height: 7px;
+  width: 12px;
+  height: 12px;
   border-radius: 1px;
   background: var(--color);
   box-shadow: 0 0 5px var(--color);
@@ -89,7 +90,7 @@
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   body:has(.cg-fx-toggle[aria-pressed="true"]) :where(button, [role="button"]):not(:disabled, [aria-disabled="true"], [data-disabled], [data-loading], [data-cg-fx-ignore]):hover {
-    filter: brightness(1.09);
+    filter: brightness(1.09) drop-shadow(0 0 8px #ffab45);
   }
 }
 
@@ -106,8 +107,8 @@
 }
 
 @keyframes cg-fx-particle {
-  from { opacity: 1; transform: translate(-50%, -50%) scale(.6); }
-  to { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--spin)) scale(.25); }
+  from { opacity: 1; transform: translate(-50%, -50%); }
+  to { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--spin)) scale(.5); }
 }
 
 @keyframes cg-fx-caption {
