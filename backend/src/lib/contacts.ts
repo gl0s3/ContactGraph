@@ -1,3 +1,4 @@
+import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import { and, or } from "@prisma/orm-sqlite/orm-client";
 import { db } from "../../prisma/db";
 import { EMAIL_TYPE, PHONE_TYPE } from "./types";
@@ -13,13 +14,24 @@ export class ResourceNotFoundError extends Error {
 
 // ==================== CONTACTS ====================
 
+export class ContactInputError extends Error {}
+export function isValidPhone(value: string) {
+  const phone = parsePhoneNumberFromString(value, { extract: false });
+  return phone?.isValid() && !phone.ext && phone.number === value;
+}
+export function isValidEmail(value: string) {
+  return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
 interface ContactData {
   name: string;
   secondName?: string | null;
   lastName?: string | null;
   address?: string | null;
   notes?: string | null;
-  phone: string;
+  phone?: string;
+  contactMethods?: { typeId: number; value: string }[];
+  importantDates?: { typeId: number; value: string; notes: string | null }[];
   email?: string | null;
   categoryIds?: number[];
 }
@@ -92,16 +104,59 @@ async function saveCategories(
   }
 }
 
+async function saveDetails(
+  tx: Transaction,
+  userId: number,
+  contactId: number,
+  data: ContactUpdateData,
+) {
+  if (data.contactMethods) {
+    const types = new Map(
+      (await tx.orm.ContactMethodType.where({ userId }).all()).map((type) => [
+        type.id,
+        type.name.toLowerCase(),
+      ]),
+    );
+    for (const method of data.contactMethods) {
+      const type = types.get(method.typeId);
+      if (!type) throw new ResourceNotFoundError("Тип способа связи не найден");
+      if (type === PHONE_TYPE.toLowerCase() && !isValidPhone(method.value))
+        throw new ContactInputError("Введите телефон в международном формате");
+      if (type === EMAIL_TYPE.toLowerCase() && !isValidEmail(method.value))
+        throw new ContactInputError("Некорректная электронная почта");
+    }
+    await tx.orm.ContactMethod.where({ contactId }).deleteAndCount();
+    if (data.contactMethods.length)
+      await tx.orm.ContactMethod.createAll(
+        data.contactMethods.map((item) => ({ ...item, contactId })),
+      );
+  }
+  if (data.importantDates) {
+    const owned = new Set(
+      (await tx.orm.ImportantDateType.where({ userId }).all()).map((type) => type.id),
+    );
+    if (data.importantDates.some((item) => !owned.has(item.typeId)))
+      throw new ResourceNotFoundError("Тип даты не найден");
+    await tx.orm.ImportantDate.where({ contactId }).deleteAndCount();
+    if (data.importantDates.length)
+      await tx.orm.ImportantDate.createAll(
+        data.importantDates.map((item) => ({ ...item, value: new Date(item.value), contactId })),
+      );
+  }
+}
+
 export async function createContact(userId: number, data: ContactData) {
-  const { phone, email, categoryIds, ...fields } = data;
+  const { phone, email, categoryIds, contactMethods, importantDates, ...fields } = data;
   return await db.transaction(async (tx) => {
     const contact = await tx.orm.Contact.create({ ...fields, userId });
     if (!contact) throw new Error("Не удалось создать контакт");
     await saveContactMethod(tx, userId, contact.id, PHONE_TYPE, phone);
     await saveContactMethod(tx, userId, contact.id, EMAIL_TYPE, email);
+    await saveDetails(tx, userId, contact.id, { contactMethods, importantDates });
     await saveCategories(tx, userId, contact.id, categoryIds);
     return tx.orm.Contact.where({ id: contact.id, userId })
       .include("categories", (categories) => categories.include("category"))
+      .include("importantDate", (dates) => dates.include("type"))
       .include("contactMethods", (methods) => methods.include("type"))
       .first();
   });
@@ -110,21 +165,25 @@ export async function createContact(userId: number, data: ContactData) {
 export async function getAllContacts(userId: number) {
   const contacts = await db.orm.Contact.where({ userId })
     .include("categories", (categories) => categories.include("category"))
+    .include("importantDate", (dates) => dates.include("type"))
     .include("contactMethods", (methods) => methods.include("type"))
     .orderBy((contact) => contact.name.asc())
     .all();
-  return contacts.map((contact) => ({
-    ...contact,
-    phone:
-      contact.contactMethods
-        .toSorted((first, second) => first.id - second.id)
-        .find((method) => method.type.name.toLowerCase() === PHONE_TYPE.toLowerCase())?.value ?? "",
-    categoryIds: contact.categories.map(({ categoryId }) => categoryId),
-  }));
+  return contacts
+    .filter((contact) => contact.id !== -userId)
+    .map((contact) => ({
+      ...contact,
+      phone:
+        contact.contactMethods
+          .toSorted((first, second) => first.id - second.id)
+          .find((method) => method.type.name.toLowerCase() === PHONE_TYPE.toLowerCase())?.value ??
+        "",
+      categoryIds: contact.categories.map(({ categoryId }) => categoryId),
+    }));
 }
 
 export async function updateContact(id: number, userId: number, data: ContactUpdateData) {
-  const { phone, email, categoryIds, ...fields } = data;
+  const { phone, email, categoryIds, contactMethods, importantDates, ...fields } = data;
   return await db.transaction(async (tx) => {
     const contact = await tx.orm.Contact.where({ id, userId }).first();
     if (!contact) return null;
@@ -133,9 +192,11 @@ export async function updateContact(id: number, userId: number, data: ContactUpd
     }
     await saveContactMethod(tx, userId, id, PHONE_TYPE, phone);
     await saveContactMethod(tx, userId, id, EMAIL_TYPE, email);
+    await saveDetails(tx, userId, contact.id, { contactMethods, importantDates });
     await saveCategories(tx, userId, id, categoryIds);
     return tx.orm.Contact.where({ id, userId })
       .include("categories", (categories) => categories.include("category"))
+      .include("importantDate", (dates) => dates.include("type"))
       .include("contactMethods", (methods) => methods.include("type"))
       .first();
   });
@@ -174,6 +235,13 @@ interface RelationData {
 // Проверяем, что оба контакта и тип отношения
 // принадлежат одному пользователю.
 async function checkRelationOwnership(userId: number, data: RelationData) {
+  // Positive IDs are allocated by SQLite. Each account owns one reserved negative ID.
+  if (data.id1 === -userId || data.id2 === -userId) {
+    await db.orm.Contact.createAll([{ id: -userId, userId, name: "Я" }], {
+      onConflict: "skip",
+      conflictOn: ["id"],
+    });
+  }
   const [contact1, contact2, type] = await Promise.all([
     db.orm.Contact.where({ id: data.id1, userId }).first(),
 
@@ -234,4 +302,9 @@ export async function createBidirectionalRelation(userId: number, data: Relation
       conflictOn: ["id1", "id2", "typeId"],
     },
   );
+}
+
+export async function deleteRelation(userId: number, data: RelationData) {
+  await checkRelationOwnership(userId, data);
+  return db.orm.Relation.where(data).deleteAndCount();
 }

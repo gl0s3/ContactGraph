@@ -1,9 +1,9 @@
 import { api } from "@/shared/api";
 import type { CategoryType } from "@/entities/category";
-import type { Contact, ContactFormValues } from "../model/contact";
+import type { Contact, Detail, ContactFormValues } from "../model/contact";
 
-interface ContactResponse extends Omit<Contact, "phone" | "email" | "categories"> {
-  contactMethods: { id: number; value: string; type: { name: string } }[];
+interface ContactResponse extends Omit<Contact, "categories"> {
+  contactMethods: (Detail & { id: number })[];
   categories: { category: CategoryType }[];
 }
 
@@ -14,8 +14,8 @@ function readContact({ contactMethods, categories, ...contact }: ContactResponse
   const methods = [...safeMethods].sort((first, second) => first.id - second.id);
   return {
     ...contact,
-    phone: methods.find(({ type }) => type.name.toLowerCase() === "phone")?.value,
-    email: methods.find(({ type }) => type.name.toLowerCase() === "email")?.value,
+    contactMethods: methods,
+    importantDate: contact.importantDate ?? [],
     categories: safeCategories.map(({ category }) => category),
   };
 }
@@ -25,8 +25,13 @@ function toPayload(values: ContactFormValues) {
     name: values.name.trim(),
     lastName: values.lastName.trim(),
     notes: values.notes.trim(),
-    phone: values.phone,
-    email: values.email.trim(),
+    secondName: values.secondName.trim(),
+    address: values.address.trim(),
+    contactMethods: values.contactMethods.map((m) => ({
+      typeId: Number(m.typeId),
+      value: m.value.trim(),
+    })),
+    importantDates: values.importantDates.map((d) => ({ ...d, typeId: Number(d.typeId) })),
     categoryIds: values.categoryIds.map(Number),
   };
 }

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Container, Text, Title, Group } from "@mantine/core";
 import { fetchCategories, type CategoryType } from "@/entities/category";
 import type { User } from "@/entities/session";
-import { CategoryManager } from "@/features/category-management";
 import { AccountMenu } from "@/widgets/account-menu";
 import { ContactForm } from "@/features/contact-form";
 import { ContactList } from "@/widgets/contact-list";
@@ -54,16 +53,11 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
           </Button>
         </Alert>
       )}
-      <Group mb="md">
-        <CategoryManager
-          categories={categories}
-          onChanged={async () => {
-            await Promise.all([loadCategories(), page.loadContacts()]);
-          }}
-        />
-      </Group>
       <ContactForm
         key={page.formKey}
+        onCategoriesChanged={async () => {
+          await Promise.all([loadCategories(), page.loadContacts()]);
+        }}
         initialValues={page.formValues}
         categories={categories}
         isEditing={page.editingId !== null}
@@ -78,7 +72,11 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
         onCancel={page.cancelEditing}
       />
 
-      <RelationForm contacts={page.contacts} onCreated={() => setRelationsVersion((v) => v + 1)} />
+      <RelationForm
+        selfId={-user.id}
+        contacts={page.contacts}
+        onChanged={() => setRelationsVersion((v) => v + 1)}
+      />
 
       <ContactList
         contacts={page.contacts}
@@ -89,10 +87,11 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
         onDelete={(id) => void page.removeContact(id)}
       />
 
-      <ContactGraph б
-        contacts={page.contacts} 
-        categories={page.categories}
-        relationsVersion={relationsVersion} />
+      <ContactGraph
+        selfId={-user.id}
+        contacts={page.contacts}
+        relationsVersion={relationsVersion}
+      />
     </Container>
   );
 }
