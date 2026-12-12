@@ -1,97 +1,73 @@
+import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { useEffect, useState, type SubmitEvent } from "react";
-import {
-  Button,
-  Group,
-  Modal,
-  Paper,
-  Radio,
-  Select,
-  SimpleGrid,
-  Text,
-  TextInput,
-  Title,
-} from "@mantine/core";
+import { Button, Group, Modal, Paper, Radio, Select, SimpleGrid, Text, Title } from "@mantine/core";
 import type { Contact } from "@/entities/contact";
-import {
-  createRelation,
-  createRelationType,
-  fetchRelationTypes,
-  type RelationType,
-} from "@/entities/relation";
+import { createRelation, deleteRelation, fetchRelations, type Relation } from "@/entities/relation";
+
+import { TypeManager } from "@/features/type-management/TypeManager";
+import { useTypes } from "@/features/type-management/useTypes";
 
 interface RelationFormProps {
   contacts: Contact[];
-  onCreated: () => void;
+  selfId: number;
+  onChanged: () => void;
 }
 
-export function RelationForm({ contacts, onCreated }: RelationFormProps) {
+export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps) {
   const [id1, setId1] = useState<string | null>(null);
   const [id2, setId2] = useState<string | null>(null);
   const [typeId, setTypeId] = useState<string | null>(null);
   const [direction, setDirection] = useState<"one-way" | "two-way">("one-way");
-  const [relationTypes, setRelationTypes] = useState<RelationType[]>([]);
-  const [loadingTypes, setLoadingTypes] = useState(true);
-  const [loadTypesError, setLoadTypesError] = useState("");
+  const types = useTypes("/relation-types");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const [typeFormOpen, setTypeFormOpen] = useState(false);
-  const [typeName, setTypeName] = useState("");
-  const [savingType, setSavingType] = useState(false);
-  const [typeError, setTypeError] = useState("");
+  const [opened, setOpened] = useState(false);
+  const [relations, setRelations] = useState<Relation[]>([]);
+  const [listError, setListError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const contactOptions = [
+    { value: String(selfId), label: "Я" },
+    ...contacts.map((contact) => ({
+      value: String(contact.id),
+      label: [contact.name, contact.secondName, contact.lastName].filter(Boolean).join(" "),
+    })),
+  ];
 
-  const contactOptions = contacts.map((contact) => ({
-    value: String(contact.id),
-    label: `${contact.name} ${contact.lastName ?? ""}`.trim(),
-  }));
-
+  const people = new Map(contactOptions.map((option) => [Number(option.value), option.label]));
+  const visible = relations.filter((r) => people.has(r.id1) && people.has(r.id2));
   useEffect(() => {
-    let cancelled = false;
-    fetchRelationTypes()
-      .then((types) => {
-        if (!cancelled) setRelationTypes(types);
+    if (!opened) return;
+    let active = true;
+    fetchRelations()
+      .then((items) => {
+        if (active) setRelations(items);
       })
-      .catch(() => {
-        if (!cancelled) setLoadTypesError("Не удалось загрузить типы связей");
+      .catch((error) => {
+        if (active) setListError(error.message);
       })
       .finally(() => {
-        if (!cancelled) setLoadingTypes(false);
+        if (active) setLoading(false);
       });
-
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, []);
+  }, [opened]);
 
-  function openTypeForm() {
-    setTypeName("");
-    setTypeError("");
-    setTypeFormOpen(true);
-  }
-
-  async function handleTypeSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = typeName.trim();
-    if (!name || savingType) return;
-
-    if (relationTypes.some((type) => type.name === name)) {
-      setTypeError("Тип связи с таким названием уже существует");
-      return;
-    }
-
-    setSavingType(true);
-    setTypeError("");
+  async function remove(r: Relation) {
+    if (!window.confirm("Удалить выбранную направленную связь?")) return;
+    setListError("");
+    setBusy(true);
     try {
-      const type = await createRelationType(name);
-      setRelationTypes((types) =>
-        [...types, type].sort((first, second) => first.name.localeCompare(second.name)),
-      );
-      setTypeId(String(type.id));
-      setTypeFormOpen(false);
-    } catch {
-      setTypeError("Не удалось создать тип связи");
+      await deleteRelation(r);
+      playActionEffect("delete");
+      setRelations((current) => current.filter((item) => item !== r));
+      onChanged();
+    } catch (failure) {
+      setListError(failure instanceof Error ? failure.message : "Не удалось удалить связь");
     } finally {
-      setSavingType(false);
+      setBusy(false);
     }
   }
 
@@ -109,8 +85,8 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
         bidirectional: direction === "two-way",
       });
 
-      document.dispatchEvent(new CustomEvent("cg-action-effect", { detail: "success" }));
-      onCreated();
+      playActionEffect("success");
+      onChanged();
 
       setId1(null);
       setId2(null);
@@ -158,10 +134,10 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
 
           <Select
             label="Тип связи"
-            placeholder={loadingTypes ? "Загрузка типов…" : "Выберите тип"}
+            placeholder="Выберите тип"
             nothingFoundMessage="Типы связей не найдены"
-            error={loadTypesError}
-            data={relationTypes.map((type) => ({
+            error={types.error}
+            data={types.items.map((type) => ({
               value: String(type.id),
               label: type.name,
             }))}
@@ -169,13 +145,13 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
             onChange={setTypeId}
             searchable
             required
-            disabled={loadingTypes || saving}
+            disabled={saving}
           />
 
           <Radio.Group
             label="Направление связи"
             value={direction}
-            onChange={setDirection}
+            onChange={(value) => setDirection(value === "two-way" ? value : "one-way")}
             disabled={saving}
           >
             <Group gap="sm" mt="xs">
@@ -198,51 +174,57 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
           <Button
             type="button"
             variant="default"
-            onClick={openTypeForm}
-            disabled={loadingTypes || saving}
+            disabled={saving}
+            onClick={() => {
+              setListError("");
+              setLoading(true);
+              setRelations([]);
+              setOpened(true);
+            }}
           >
-            Новый тип связи
+            Управление связями
           </Button>
+          <TypeManager
+            title="Типы связей"
+            path="/relation-types"
+            types={types}
+            onCreate={(id) => setTypeId(String(id))}
+            onRemove={(id) => {
+              if (typeId === String(id)) setTypeId(null);
+            }}
+          />
+          {types.error && (
+            <Button variant="subtle" onClick={types.reload}>
+              Повторить
+            </Button>
+          )}
         </Group>
       </form>
-
       <Modal
-        opened={typeFormOpen}
-        onClose={() => setTypeFormOpen(false)}
-        closeOnEscape={!savingType}
-        closeOnClickOutside={!savingType}
-        withCloseButton={!savingType}
-        title="Новый тип связи"
+        title="Ручные связи"
+        opened={opened}
+        onClose={() => {
+          if (!busy) setOpened(false);
+        }}
         centered
       >
-        <form onSubmit={handleTypeSubmit}>
-          <TextInput
-            label="Название типа связи"
-            placeholder="Например, одноклассник"
-            value={typeName}
-            onChange={(event) => {
-              setTypeName(event.currentTarget.value);
-              setTypeError("");
-            }}
-            error={typeError}
-            disabled={savingType}
-            required
-            data-autofocus
-          />
-          <Group mt="md">
-            <Button type="submit" loading={savingType} disabled={!typeName.trim()}>
-              Создать тип
-            </Button>
-            <Button
-              type="button"
-              variant="default"
-              onClick={() => setTypeFormOpen(false)}
-              disabled={savingType}
-            >
-              Отмена
+        {listError && (
+          <Text role="alert" c="red">
+            {listError}
+          </Text>
+        )}
+        {loading && <Text>Загрузка связей…</Text>}
+        {!loading && !listError && !visible.length && <Text c="dimmed">Связей пока нет.</Text>}
+        {visible.map((r) => (
+          <Group key={[r.id1, r.id2, r.typeId].join("/")} justify="space-between">
+            <Text>
+              {people.get(r.id1)} → {people.get(r.id2)} · {r.type.name}
+            </Text>
+            <Button variant="subtle" color="red" disabled={busy} onClick={() => void remove(r)}>
+              Удалить связь
             </Button>
           </Group>
-        </form>
+        ))}
       </Modal>
     </Paper>
   );

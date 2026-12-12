@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import explosionUrl from "./explosion.png";
 import "./arcade-effects.css";
-import { installActionEffects } from "./action-effects";
+import { installActionEffects, isEffectDisabled } from "./action-effects";
 
 const preferenceKey = "contactgraph.arcade-effects";
 const maxBursts = 8;
@@ -49,7 +49,8 @@ function createBurst(x: number, y: number, combo: number): HTMLDivElement {
 
   const text = document.createElement("span");
   text.className = "cg-fx-word";
-  text.textContent = combo > 1 ? `COMBO ×${combo}` : phrases[Math.floor(Math.random() * phrases.length)];
+  text.textContent =
+    combo > 1 ? `COMBO ×${combo}` : phrases[Math.floor(Math.random() * phrases.length)];
   // Keep the caption away from the top of the viewport.
   if (y < 140) text.classList.add("cg-fx-word-below");
   burst.append(text);
@@ -90,11 +91,11 @@ export function ArcadeEffects() {
     function handleClick(event: MouseEvent) {
       if (motion.matches || !(event.target instanceof Element)) return;
       const control = event.target.closest<HTMLElement>(
-        'button, [role="button"], [role="switch"], input[type="button"], input[type="submit"]',
+        'button, a[href], input:not([type="hidden"]), textarea, select, summary, ' +
+          '[role="button"], [role="link"], [role="switch"], [role="radio"], [role="checkbox"], ' +
+          '[role="combobox"], [role="option"], [role="menuitem"], [role="slider"], [role="tab"], .mantine-MultiSelect-input',
       );
-      if (!control || control.closest('[data-cg-fx-ignore]')) return;
-      if (control.matches(':disabled, [aria-disabled="true"], [data-disabled], [data-loading]')) return;
-      if (control.closest('[inert]')) return;
+      if (!control || isEffectDisabled(control)) return;
 
       const rect = control.getBoundingClientRect();
       const x = event.detail === 0 ? rect.left + rect.width / 2 : event.clientX;
@@ -109,7 +110,10 @@ export function ArcadeEffects() {
       }
       const burst = createBurst(x, y, combo);
       layer?.append(burst);
-      active.set(burst, window.setTimeout(() => remove(burst), lifetime));
+      active.set(
+        burst,
+        window.setTimeout(() => remove(burst), lifetime),
+      );
     }
 
     document.addEventListener("click", handleClick, { capture: true, passive: true });

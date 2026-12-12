@@ -1,3 +1,4 @@
+import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { Alert, Avatar, Button, Group, Menu, Modal, Text, UnstyledButton } from "@mantine/core";
 import { useState } from "react";
 import { deleteAccount, type User } from "@/entities/session";
@@ -17,6 +18,7 @@ export function AccountMenu({ user, onSignOut }: AccountMenuProps) {
     setError("");
     try {
       await deleteAccount();
+      playActionEffect("delete");
       onSignOut();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Не удалось удалить аккаунт");

@@ -1,3 +1,4 @@
+import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { useCallback, useEffect, useState } from "react";
 import {
   contactToFormValues,
@@ -66,7 +67,7 @@ export function useContactsPage() {
         } else {
           await updateContact(editingId, values);
         }
-        document.dispatchEvent(new CustomEvent("cg-action-effect", { detail: "success" }));
+        playActionEffect("success");
         resetForm();
         await loadContacts();
       } catch (err) {
@@ -84,7 +85,7 @@ export function useContactsPage() {
       if (!window.confirm("Удалить контакт?")) return;
       try {
         await deleteContact(id);
-        document.dispatchEvent(new CustomEvent("cg-action-effect", { detail: "delete" }));
+        playActionEffect("delete");
         if (editingId === id) resetForm();
         await loadContacts();
       } catch (err) {

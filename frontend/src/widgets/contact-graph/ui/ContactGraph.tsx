@@ -1,170 +1,143 @@
+import { buildGraph } from "../model/buildGraph";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ForceGraph2D from "react-force-graph-2d";
-import { Paper, Text, Title, useComputedColorScheme, useMantineTheme } from "@mantine/core";
+import {
+  Alert,
+  Button,
+  Paper,
+  Switch,
+  Title,
+  useComputedColorScheme,
+  useMantineTheme,
+} from "@mantine/core";
 import type { Contact } from "@/entities/contact";
 import { fetchRelations, type Relation } from "@/entities/relation";
 
-interface ContactGraphProps {
+interface Props {
   contacts: Contact[];
+  selfId: number;
   relationsVersion: number;
 }
 
-const HEIGHT = 500;
-const CURVATURE_STEP = 0.45;
+function tooltip(text: string) {
+  const element = document.createElement("span");
+  element.textContent = text;
+  return element.innerHTML;
+}
 
-export function ContactGraph({ contacts, relationsVersion }: ContactGraphProps) {
+export function ContactGraph({ contacts, selfId, relationsVersion }: Props) {
   const [relations, setRelations] = useState<Relation[]>([]);
+  const [showCategories, setShowCategories] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [error, setError] = useState("");
   const [width, setWidth] = useState(600);
   const containerRef = useRef<HTMLDivElement>(null);
-  const isDark = useComputedColorScheme("light") === "dark";
+  const dark = useComputedColorScheme("light") === "dark";
   const theme = useMantineTheme();
-  const backgroundColor = isDark ? theme.colors.dark[7] : theme.white;
-  const textColor = isDark ? theme.colors.gray[2] : theme.colors.gray[9];
-  const linkColor = isDark ? theme.colors.gray[5] : theme.colors.gray[6];
+  const ink = dark ? theme.colors.gray[2] : theme.colors.gray[9];
 
-  // Связи перезагружаем каждый раз, когда меняется список контактов
   useEffect(() => {
-    let cancelled = false;
-
+    let active = true;
     fetchRelations()
-      .then((data) => {
-        if (!cancelled) setRelations(data);
+      .then((items) => {
+        if (active) {
+          setRelations(items);
+          setError("");
+        }
       })
-      .catch((err) => console.error("Ошибка загрузки связей:", err));
-
+      .catch((error) => {
+        if (active) setError(error.message);
+      });
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [contacts, relationsVersion]);
+  }, [contacts, relationsVersion, revision]);
 
-  // Граф должен занимать всю ширину блока
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    observer.observe(el);
+    if (containerRef.current) observer.observe(containerRef.current);
     return () => observer.disconnect();
   }, []);
 
-  const graphData = useMemo(() => {
-    const nodes = contacts.map((c) => ({
-      id: Number(c.id),
-      label: `${c.name} ${c.lastName ?? ""}`.trim(),
-    }));
+  const people = useMemo(
+    () =>
+      new Map([
+        [selfId, "Я"] as const,
+        ...contacts.map(
+          (c) => [c.id, [c.name, c.secondName, c.lastName].filter(Boolean).join(" ")] as const,
+        ),
+      ]),
+    [contacts, selfId],
+  );
+  const visible = useMemo(
+    () => relations.filter((r) => people.has(r.id1) && people.has(r.id2)),
+    [people, relations],
+  );
 
-    const ids = new Set(nodes.map((node) => node.id));
-
-    const relationsByPair = new Map<string, Relation[]>();
-    for (const relation of relations) {
-      const { id1, id2 } = relation;
-      if (!ids.has(id1) || !ids.has(id2)) continue;
-
-      const key = `${Math.min(id1, id2)}:${Math.max(id1, id2)}`;
-      const pair = relationsByPair.get(key);
-      if (pair) pair.push(relation);
-      else relationsByPair.set(key, [relation]);
-    }
-
-    const links = Array.from(relationsByPair.values()).flatMap((pair) =>
-      pair.map(({ id1, id2, type }, index) => {
-        const direction = id1 <= id2 ? 1 : -1;
-        const offset = index - (pair.length - 1) / 2;
-        const curvature = pair.length === 1 ? 0.2 : offset * CURVATURE_STEP * direction;
-
-        return {
-          source: id1,
-          target: id2,
-          label: type?.name ?? "",
-          curvature,
-        };
-      }),
-    );
-
-    return { nodes, links };
-  }, [contacts, relations]);
+  const graphData = useMemo(
+    () => buildGraph(contacts, people, selfId, showCategories, visible, dark),
+    [contacts, people, selfId, showCategories, visible, dark],
+  );
 
   return (
-    <Paper withBorder shadow="xs" radius="md" p="lg" mt="lg">
+    <Paper withBorder p="lg" radius="md" mt="lg">
       <Title order={2} size="h4" mb="md">
         Граф связей
       </Title>
-
-      <div ref={containerRef} style={{ width: "100%", height: HEIGHT, overflow: "hidden" }}>
-        {contacts.length === 0 ? (
-          <Text c="dimmed">Контактов пока нет.</Text>
-        ) : (
-          <ForceGraph2D
-            graphData={graphData}
-            width={width}
-            height={HEIGHT}
-            backgroundColor={backgroundColor}
-            nodeCanvasObject={(node, ctx, globalScale) => {
-              const x = node.x ?? 0;
-              const y = node.y ?? 0;
-              const label = String(node.label ?? "");
-              const fontSize = 12 / globalScale;
-
-              // Кружок
-              ctx.beginPath();
-              ctx.arc(x, y, 5, 0, 2 * Math.PI);
-              ctx.fillStyle = "#4dabf7";
-              ctx.fill();
-
-              // Подпись под кружком
-              ctx.font = `${fontSize}px Sans-Serif`;
-              ctx.textAlign = "center";
-              ctx.textBaseline = "top";
-              ctx.fillStyle = textColor;
-              ctx.fillText(label, x, y + 7);
-            }}
-            linkColor={() => linkColor}
-            linkCurvature={(link) => link.curvature}
-            linkCanvasObjectMode={() => "after"}
-            linkCanvasObject={({ source, target, label, curvature }, ctx, globalScale) => {
-              if (!label || typeof source !== "object" || typeof target !== "object") return;
-
-              const { x: startX, y: startY } = source;
-              const { x: endX, y: endY } = target;
-              if (
-                startX === undefined ||
-                startY === undefined ||
-                endX === undefined ||
-                endY === undefined
-              )
-                return;
-
-              const dx = endX - startX;
-              const dy = endY - startY;
-              const distance = Math.hypot(dx, dy);
-              if (distance === 0) return;
-
-              const side = Math.sign(curvature) || (dx < 0 ? -1 : 1);
-              const labelGap = 14 / globalScale;
-              // В середине квадратичной кривой учитывается половина смещения контрольной точки.
-              const offset = curvature / 2 + (side * labelGap) / distance;
-              const x = (startX + endX) / 2 + dy * offset;
-              const y = (startY + endY) / 2 - dx * offset;
-              const angle = Math.atan2(dy, dx);
-
-              ctx.save();
-              ctx.translate(x, y);
-              ctx.rotate(dx < 0 ? angle + Math.PI : angle);
-              ctx.font = `${11 / globalScale}px system-ui, sans-serif`;
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              ctx.lineJoin = "round";
-              ctx.strokeStyle = backgroundColor;
-              ctx.lineWidth = 3 / globalScale;
-              ctx.strokeText(label, 0, 0);
-              ctx.fillStyle = textColor;
-              ctx.fillText(label, 0, 0);
-              ctx.restore();
-            }}
-            cooldownTicks={100}
-            linkDirectionalArrowLength={5}
-            linkDirectionalArrowRelPos={0.8}
-          />
-        )}
+      <Switch
+        label="Показать связи с категориями"
+        checked={showCategories}
+        onChange={(event) => setShowCategories(event.currentTarget.checked)}
+      />
+      {error && (
+        <Alert color="red" role="alert">
+          {error}{" "}
+          <Button variant="subtle" onClick={() => setRevision((v) => v + 1)}>
+            Повторить
+          </Button>
+        </Alert>
+      )}
+      <div ref={containerRef}>
+        <ForceGraph2D
+          graphData={graphData}
+          width={width}
+          height={440}
+          nodeLabel={(node) => tooltip(node.detail ?? node.label)}
+          linkLabel={(edge) => tooltip(edge.label)}
+          linkColor="color"
+          linkCurvature="curve"
+          linkLineDash={(l) => (l.category ? [3, 2] : [])}
+          linkDirectionalArrowLength={(l) => (l.category ? 0 : 4)}
+          linkDirectionalArrowRelPos={0.85}
+          nodeCanvasObject={(node, ctx, scale) => {
+            const { x = 0, y = 0 } = node;
+            const colors = node.colors.length ? node.colors : ["#868e96"];
+            const radius = node.id === selfId ? 7 : 5;
+            if (typeof node.id === "string") {
+              ctx.fillStyle = colors[0];
+              ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+            } else {
+              colors.forEach((color, index) => {
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.arc(
+                  x,
+                  y,
+                  radius,
+                  (2 * Math.PI * index) / colors.length,
+                  (2 * Math.PI * (index + 1)) / colors.length,
+                );
+                ctx.fill();
+              });
+            }
+            ctx.font = `${12 / scale}px system-ui`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "top";
+            ctx.fillStyle = ink;
+            ctx.fillText(node.label, x, y + radius + 2 / scale);
+          }}
+        />
       </div>
     </Paper>
   );

@@ -1,3 +1,4 @@
+import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { useState } from "react";
 import {
   Alert,
@@ -57,6 +58,7 @@ export function AuthPage({ onSuccess }: { onSuccess: (result: AuthResult) => voi
       const result = isRegistering
         ? await register({ ...credentials, name: name.trim() })
         : await login(credentials);
+      playActionEffect("success");
       onSuccess(result);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Не удалось выполнить запрос");

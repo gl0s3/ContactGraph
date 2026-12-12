@@ -24,9 +24,9 @@ export function parsePhone(value: string, country?: CountryCode) {
   });
 }
 
-export function normalizePhone(value: string, country: CountryCode | undefined) {
+export function normalizePhone(value: string, country?: CountryCode) {
   const phone = parsePhone(value, country);
-  if (country && phone?.country === country && !phone.ext && phone.isValid()) {
+  if (phone && (!country || phone.country === country) && !phone.ext && phone.isValid()) {
     return phone.number;
   }
 

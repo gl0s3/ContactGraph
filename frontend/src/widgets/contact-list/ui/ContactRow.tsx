@@ -1,5 +1,5 @@
 import { ActionIcon, Badge, Group, Stack, Table, Text } from "@mantine/core";
-import type { Contact } from "@/entities/contact";
+import { methodLabel, type Contact } from "@/entities/contact";
 
 interface ContactRowProps {
   contact: Contact;
@@ -12,16 +12,18 @@ export function ContactRow({ contact, onEdit, onDelete }: ContactRowProps) {
     <Table.Tr>
       <Table.Td>{contact.id}</Table.Td>
       <Table.Td>
-        {contact.name} {contact.lastName ?? ""}
+        {contact.name} {contact.secondName} {contact.lastName ?? ""}
+        <Text size="sm" c="dimmed">
+          {contact.address}
+        </Text>
       </Table.Td>
       <Table.Td>
         <Stack gap={2}>
-          <Text size="sm">{contact.phone || "—"}</Text>
-          {contact.email && (
-            <Text size="sm" c="dimmed">
-              {contact.email}
+          {contact.contactMethods.map((m, i) => (
+            <Text size="sm" key={i}>
+              {methodLabel(m.type.name)} · {m.value}
             </Text>
-          )}
+          ))}
         </Stack>
       </Table.Td>
       <Table.Td>
@@ -32,6 +34,13 @@ export function ContactRow({ contact, onEdit, onDelete }: ContactRowProps) {
             </Badge>
           ))}
         </Group>
+      </Table.Td>
+      <Table.Td>
+        {contact.importantDate.map((d, i) => (
+          <Text size="sm" key={i}>
+            {d.type.name} · {d.value.slice(0, 10)} {d.notes}
+          </Text>
+        ))}
       </Table.Td>
       <Table.Td>{contact.notes || "—"}</Table.Td>
       <Table.Td>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Paper, Table, Text, TextInput, Title } from "@mantine/core";
+import { Button, Paper, Select, Table, Text, TextInput, Title } from "@mantine/core";
 import type { Contact } from "@/entities/contact";
 import { ContactRow } from "./ContactRow";
 
@@ -21,13 +21,29 @@ export function ContactList({
   onDelete,
 }: ContactListProps) {
   const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<string | null>(null);
+  const options = new Map(
+    contacts.flatMap((c) => c.categories.map((cat) => [String(cat.id), cat.name] as const)),
+  );
   const query = search.trim().toLocaleLowerCase();
   const phoneQuery = /^[+\d\s()-]+$/.test(query) ? query.replace(/\D/g, "") : "";
   const visibleContacts = contacts.filter(
     (contact) =>
-      [`${contact.name} ${contact.lastName ?? ""}`, contact.email, contact.phone].some((value) =>
-        value?.toLocaleLowerCase().includes(query),
-      ) || Boolean(phoneQuery && contact.phone?.replace(/\D/g, "").includes(phoneQuery)),
+      (!options.has(category ?? "") ||
+        contact.categories.some((cat) => String(cat.id) === category)) &&
+      ([
+        [contact.name, contact.secondName, contact.lastName].filter(Boolean).join(" "),
+        contact.address,
+        ...contact.contactMethods.map((m) => m.value),
+      ].some((value) => value?.toLocaleLowerCase().includes(query)) ||
+        Boolean(
+          phoneQuery &&
+          contact.contactMethods.some(
+            (m) =>
+              m.type.name.toLowerCase() === "phone" &&
+              m.value.replace(/\D/g, "").includes(phoneQuery),
+          ),
+        )),
   );
 
   return (
@@ -44,9 +60,18 @@ export function ContactList({
 
       <TextInput
         label="Поиск контактов"
-        placeholder="Имя, фамилия, телефон или почта"
+        placeholder="Имя, адрес или способ связи"
         value={search}
         onChange={(event) => setSearch(event.currentTarget.value)}
+        mb="sm"
+      />
+      <Select
+        label="Категория"
+        placeholder="Все категории"
+        clearable
+        data={[...options].map(([value, label]) => ({ value, label }))}
+        value={options.has(category ?? "") ? category : null}
+        onChange={setCategory}
         mb="sm"
       />
       <Button variant="default" onClick={onRefresh} disabled={loading} mb="md">
@@ -56,7 +81,7 @@ export function ContactList({
       {loading ? (
         <Text c="dimmed">Загрузка контактов...</Text>
       ) : visibleContacts.length === 0 ? (
-        <Text c="dimmed">{query ? "Контакты не найдены." : "Контактов пока нет."}</Text>
+        <Text c="dimmed">{query || category ? "Контакты не найдены." : "Контактов пока нет."}</Text>
       ) : (
         <Table.ScrollContainer minWidth={500}>
           <Table striped highlightOnHover>
@@ -64,8 +89,9 @@ export function ContactList({
               <Table.Tr>
                 <Table.Th>ID</Table.Th>
                 <Table.Th>Имя</Table.Th>
-                <Table.Th>Телефон и почта</Table.Th>
+                <Table.Th>Способы связи</Table.Th>
                 <Table.Th>Категории</Table.Th>
+                <Table.Th>Важные даты</Table.Th>
                 <Table.Th>Заметки</Table.Th>
                 <Table.Th>Действия</Table.Th>
               </Table.Tr>

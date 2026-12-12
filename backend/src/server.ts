@@ -1,5 +1,4 @@
 import express from "express";
-import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 
 import {
   createBidirectionalRelation,
@@ -9,7 +8,11 @@ import {
   getAllRelations,
   updateContact,
   deleteContact,
+  deleteRelation,
   ResourceNotFoundError,
+  ContactInputError,
+  isValidPhone,
+  isValidEmail,
 } from "./lib/contacts";
 
 import {
@@ -119,33 +122,70 @@ app.get("/contacts", authenticateToken, async (req, res) => {
   }
 });
 
-class ContactInputError extends Error {}
+function readDetails(items: unknown, dates: boolean) {
+  if (items === undefined) return undefined;
+  if (!Array.isArray(items)) throw new ContactInputError("Ожидается список");
+  return items.map((item) => {
+    if (
+      !item ||
+      !Number.isSafeInteger(item.typeId) ||
+      item.typeId < 1 ||
+      typeof item.value !== "string" ||
+      !item.value.trim()
+    ) {
+      throw new ContactInputError("Укажите тип и значение для каждой записи");
+    }
+    const value = item.value.trim();
+    if (
+      dates &&
+      (!/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+        !Number.isFinite(Date.parse(value)) ||
+        new Date(value).toISOString().slice(0, 10) !== value)
+    ) {
+      throw new ContactInputError("Некорректная дата");
+    }
+    if (item.notes != null && typeof item.notes !== "string")
+      throw new ContactInputError("Некорректное примечание");
+    return {
+      typeId: Number(item.typeId),
+      value: String(value),
+      notes: typeof item.notes === "string" ? item.notes.trim() : null,
+    };
+  });
+}
 
 function readContactFields(body: unknown) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw new ContactInputError("Некорректные данные");
   }
-  const { name, secondName, lastName, address, notes, phone, email, categoryIds, ...unknown } =
-    body as Record<string, unknown>;
+  const {
+    name,
+    secondName,
+    lastName,
+    address,
+    notes,
+    phone,
+    email,
+    categoryIds,
+    importantDates,
+    contactMethods,
+    ...unknown
+  } = body as Record<string, unknown>;
+  if (contactMethods !== undefined && (phone !== undefined || email !== undefined))
+    throw new ContactInputError("Передайте способы связи одним списком");
   if (Object.keys(unknown).length) throw new ContactInputError("Переданы неизвестные поля");
   if (name !== undefined && (typeof name !== "string" || !name.trim())) {
     throw new ContactInputError("Имя должно быть непустой строкой");
   }
   if (phone !== undefined) {
-    const parsedPhone =
-      typeof phone === "string" && phone.startsWith("+")
-        ? parsePhoneNumberFromString(phone, { extract: false })
-        : undefined;
-    if (!parsedPhone?.isValid() || parsedPhone.ext || parsedPhone.number !== phone) {
+    if (typeof phone !== "string" || !isValidPhone(phone)) {
       throw new ContactInputError("Введите корректный телефон в международном формате");
     }
   }
   if (
     email !== undefined &&
     email !== null &&
-    (typeof email !== "string" ||
-      email.length > 254 ||
-      (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())))
+    (typeof email !== "string" || (email.trim() && !isValidEmail(email.trim())))
   ) {
     throw new ContactInputError("Некорректная электронная почта");
   }
@@ -179,13 +219,18 @@ function readContactFields(body: unknown) {
     phone: typeof phone === "string" ? phone : undefined,
     email: typeof email === "string" ? email.trim() || null : email,
     categoryIds: selectedIds,
+    contactMethods: readDetails(contactMethods, false)?.map(({ typeId, value }) => ({
+      typeId,
+      value,
+    })),
+    importantDates: readDetails(importantDates, true),
   };
 }
 
 app.post("/contacts", authenticateToken, async (req, res) => {
   try {
     const { name, phone, ...fields } = readContactFields(req.body);
-    if (!name || !phone) throw new ContactInputError("Имя и телефон обязательны");
+    if (!name) throw new ContactInputError("Введите имя");
     const contact = await createContact(res.locals.authUser.id, { ...fields, name, phone });
     return res.status(201).json(contact);
   } catch (error) {
@@ -278,9 +323,13 @@ app.post("/relations", authenticateToken, async (req, res) => {
 
   const { id1, id2, typeId, bidirectional = false } = req.body ?? {};
 
-  if (![id1, id2, typeId].every((id) => Number.isSafeInteger(id) && id > 0)) {
+  if (
+    ![id1, id2].every((id) => Number.isSafeInteger(id) && (id > 0 || id === -userId)) ||
+    !Number.isSafeInteger(typeId) ||
+    typeId < 1
+  ) {
     return res.status(400).json({
-      error: "Поля id1, id2 и typeId должны быть положительными целыми числами",
+      error: "Некорректные участники или тип связи",
     });
   }
 
@@ -346,6 +395,22 @@ app.post("/relations", authenticateToken, async (req, res) => {
 });
 
 // ==================== DICTIONARY ROUTES ====================
+
+app.delete("/relations/:id1/:id2/:typeId", authenticateToken, async (req, res) => {
+  const { id1, id2, typeId } = req.params;
+  const data = { id1: Number(id1), id2: Number(id2), typeId: Number(typeId) };
+  if (!Object.values(data).every(Number.isSafeInteger))
+    return res.status(400).json({ error: "Некорректная связь" });
+  try {
+    const count = await deleteRelation(res.locals.authUser.id, data);
+    if (!count) return res.status(404).json({ error: "Связь не найдена" });
+    return res.sendStatus(204);
+  } catch (error) {
+    if (error instanceof ResourceNotFoundError)
+      return res.status(404).json({ error: "Связь не найдена" });
+    throw error;
+  }
+});
 
 type DictionaryCreateData = {
   name: string;

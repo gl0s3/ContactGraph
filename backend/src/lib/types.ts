@@ -104,16 +104,23 @@ export async function updateRelationType(id: number, userId: number, data: { nam
 }
 
 export async function deleteRelationType(id: number, userId: number) {
-  const item = await db.orm.RelationType.where({ id, userId }).first();
+  return db.transaction(async (tx) => {
+    const item = await tx.orm.RelationType.where({ id, userId }).first();
 
-  if (!item) {
-    return null;
-  }
+    if (!item) {
+      return null;
+    }
 
-  ensureRemovable(item);
-  await db.orm.RelationType.where({ id, userId }).delete();
+    ensureRemovable(item);
+    if (await tx.orm.Relation.where({ typeId: id }).first())
+      throw new DictionaryError(
+        409,
+        "Этот тип используется. Сначала удалите или измените связанные записи.",
+      );
+    await tx.orm.RelationType.where({ id, userId }).delete();
 
-  return item;
+    return item;
+  });
 }
 
 // ==================== CONTACT METHOD TYPES ====================
@@ -145,19 +152,26 @@ export async function updateContactMethodType(id: number, userId: number, data: 
 }
 
 export async function deleteContactMethodType(id: number, userId: number) {
-  const item = await db.orm.ContactMethodType.where({ id, userId }).first();
+  return db.transaction(async (tx) => {
+    const item = await tx.orm.ContactMethodType.where({ id, userId }).first();
 
-  if (!item) {
-    return null;
-  }
+    if (!item) {
+      return null;
+    }
 
-  if (isStandardContactMethod(item.name)) {
-    throw new DictionaryError(409, "Стандартную запись нельзя удалить");
-  }
-  ensureRemovable(item);
-  await db.orm.ContactMethodType.where({ id, userId }).delete();
+    if (isStandardContactMethod(item.name)) {
+      throw new DictionaryError(409, "Стандартную запись нельзя удалить");
+    }
+    ensureRemovable(item);
+    if (await tx.orm.ContactMethod.where({ typeId: id }).first())
+      throw new DictionaryError(
+        409,
+        "Этот тип используется. Сначала удалите или измените связанные записи.",
+      );
+    await tx.orm.ContactMethodType.where({ id, userId }).delete();
 
-  return item;
+    return item;
+  });
 }
 
 // ==================== IMPORTANT DATE TYPES ====================
@@ -185,14 +199,21 @@ export async function updateImportantDateType(id: number, userId: number, data: 
 }
 
 export async function deleteImportantDateType(id: number, userId: number) {
-  const item = await db.orm.ImportantDateType.where({ id, userId }).first();
+  return db.transaction(async (tx) => {
+    const item = await tx.orm.ImportantDateType.where({ id, userId }).first();
 
-  if (!item) {
-    return null;
-  }
+    if (!item) {
+      return null;
+    }
 
-  ensureRemovable(item);
-  await db.orm.ImportantDateType.where({ id, userId }).delete();
+    ensureRemovable(item);
+    if (await tx.orm.ImportantDate.where({ typeId: id }).first())
+      throw new DictionaryError(
+        409,
+        "Этот тип используется. Сначала удалите или измените связанные записи.",
+      );
+    await tx.orm.ImportantDateType.where({ id, userId }).delete();
 
-  return item;
+    return item;
+  });
 }
