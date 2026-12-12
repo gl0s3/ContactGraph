@@ -89,7 +89,10 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
         onDelete={(id) => void page.removeContact(id)}
       />
 
-      <ContactGraph contacts={page.contacts} relationsVersion={relationsVersion} />
+      <ContactGraph б
+        contacts={page.contacts} 
+        categories={page.categories}
+        relationsVersion={relationsVersion} />
     </Container>
   );
 }

@@ -8,12 +8,15 @@ interface ContactResponse extends Omit<Contact, "phone" | "email" | "categories"
 }
 
 function readContact({ contactMethods, categories, ...contact }: ContactResponse): Contact {
-  const methods = [...contactMethods].sort((first, second) => first.id - second.id);
+  const safeCategories = Array.isArray(categories) ? categories : [];
+  const safeMethods = Array.isArray(contactMethods) ? contactMethods : [];
+
+  const methods = [...safeMethods].sort((first, second) => first.id - second.id);
   return {
     ...contact,
     phone: methods.find(({ type }) => type.name.toLowerCase() === "phone")?.value,
     email: methods.find(({ type }) => type.name.toLowerCase() === "email")?.value,
-    categories: categories.map(({ category }) => category),
+    categories: safeCategories.map(({ category }) => category),
   };
 }
 
