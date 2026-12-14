@@ -1,21 +1,4 @@
-import {
-  isSupportedCountry,
-  parsePhoneNumberFromString,
-  type CountryCode,
-} from "libphonenumber-js/max";
-
-export function getDefaultCountry(locales: readonly string[]): CountryCode {
-  for (const locale of locales) {
-    try {
-      const { region } = new Intl.Locale(locale);
-      if (region && isSupportedCountry(region)) return region;
-    } catch {
-      // Skip malformed locale tags and check the next language preference.
-    }
-  }
-
-  return "RU";
-}
+import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
 
 export function parsePhone(value: string, country?: CountryCode) {
   return parsePhoneNumberFromString(value.trim().replace(/^00/, "+"), {
@@ -24,9 +7,9 @@ export function parsePhone(value: string, country?: CountryCode) {
   });
 }
 
-export function normalizePhone(value: string, country: CountryCode | undefined) {
+export function normalizePhone(value: string, country?: CountryCode) {
   const phone = parsePhone(value, country);
-  if (country && phone?.country === country && !phone.ext && phone.isValid()) {
+  if (phone && (!country || phone.country === country) && !phone.ext && phone.isValid()) {
     return phone.number;
   }
 

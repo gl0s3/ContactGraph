@@ -509,6 +509,13 @@
                   "kind": "scalar"
                 }
               },
+              "isUnique": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/integer@1",
+                  "kind": "scalar"
+                }
+              },
               "name": {
                 "nullable": false,
                 "type": {
@@ -564,6 +571,9 @@
                 },
                 "isDefault": {
                   "column": "is_default"
+                },
+                "isUnique": {
+                  "column": "is_unique"
                 },
                 "name": {
                   "column": "name"
@@ -1314,6 +1324,15 @@
                   },
                   "nullable": false
                 },
+                "is_unique": {
+                  "codecId": "sqlite/integer@1",
+                  "dataType": "sqlite/integer",
+                  "default": {
+                    "kind": "literal",
+                    "value": "0"
+                  },
+                  "nullable": false
+                },
                 "name": {
                   "codecId": "sqlite/text@1",
                   "dataType": "sqlite/text",
@@ -1455,6 +1474,16 @@
                   ],
                   "name": "contact_methods_type_id_idx_907568e1",
                   "prefix": "contact_methods_type_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "type_id",
+                    "value",
+                    "contact_id"
+                  ],
+                  "name": "contact_methods_type_id_value_contact_id_idx_e194e74e",
+                  "prefix": "contact_methods_type_id_value_contact_id_idx",
                   "unique": false
                 }
               ],
@@ -2008,7 +2037,7 @@
         "id": "__unbound__"
       }
     },
-    "storageHash": "d9e875ae3982fe23a25607abf25f1a41f8c83de3e8d0ee172c1a8300f610a3bb"
+    "storageHash": "a1b154c0f418b0a82c6978df85883be0844f42ab640868a1944b1229f334512b"
   },
   "execution": {
     "executionHash": "55ffdecf72e4c815f9d8d391a007a18a9c9a43cfe7d9be12cc8721bb300ffd5c",

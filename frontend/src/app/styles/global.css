@@ -1,3 +1,25 @@
-body {
-  margin: 0;
+.auth-page {
+  padding-block: var(--mantine-spacing-xl);
+}
+
+.contacts-main {
+  background: var(--mantine-color-default-hover);
+}
+
+.contacts-content {
+  padding-block: var(--mantine-spacing-lg) 4.5rem;
+}
+
+.detail-row > :not(button) {
+  flex: 1 1 13rem;
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 36em) {
+  .detail-row > :not(button) {
+    flex-basis: 100%;
+  }
+  .mantine-Paper-root {
+    overflow-wrap: anywhere;
+  }
 }

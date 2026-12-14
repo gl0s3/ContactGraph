@@ -1,0 +1,172 @@
+#root:has(.cg-winter) {
+  position: relative;
+  min-height: 100dvh;
+}
+
+.cg-winter {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(#8edbff55, transparent 26%, transparent 65%, #76caff44);
+}
+
+.cg-winter canvas {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 100dvh;
+}
+
+body:has(.cg-winter) {
+  isolation: isolate;
+}
+
+#root:has(.cg-winter) .contacts-main {
+  background: transparent;
+}
+
+#root:has(.cg-winter) :is(.contacts-content, .auth-page) {
+  padding-block: 84px clamp(100px, 13vw, 184px);
+}
+
+#root:has(.cg-winter) .auth-page {
+  padding-top: 104px;
+}
+
+/* The form is portalled to body, outside the page root. */
+body:has(.cg-winter) .winter-panel {
+  --frost: #c5edff;
+  --ice: #8acff4;
+  --ice-surface: #f6fcff;
+  --ice-accent: #117bb6;
+  border: 1px solid var(--ice);
+  background:
+    linear-gradient(165deg, #e3faff55 0 2%, transparent 2% 4%, #d2f3ff26 4% 5%, transparent 5%),
+    radial-gradient(ellipse at top left, var(--frost), transparent 40%),
+    radial-gradient(ellipse at bottom right, var(--frost), transparent 38%),
+    var(--ice-surface);
+  box-shadow: inset 0 3px 14px #c5eeff88, 0 6px 24px #48baff22;
+
+}
+
+[data-mantine-color-scheme="dark"] body:has(.cg-winter) .winter-panel {
+  --frost: #235370;
+  --ice: #589bc2;
+  --ice-surface: #132737;
+  --ice-accent: #a5eaff;
+}
+
+body:has(.cg-winter) [data-cg-graph] {
+  box-shadow: inset 0 0 22px #8cd8ff33;
+  border: 1px solid var(--ice);
+}
+
+body:has(.cg-winter) .winter-panel .mantine-Modal-header {
+  background: linear-gradient(110deg, var(--frost), var(--ice-surface));
+}
+
+body:has(.cg-winter) .winter-panel :is(h2, .mantine-Modal-title)::before {
+  content: "❄" / "";
+  color: var(--ice-accent);
+  margin-inline-end: 0.5em;
+}
+
+.cg-fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  contain: strict;
+}
+
+.cg-fx-burst {
+  position: absolute;
+  transform: scale(2);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.cg-fx-sprite {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  max-width: none;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 4px #6e2d2455);
+  animation: cg-fx-explosion 540ms cubic-bezier(.15,.7,.25,1) both;
+}
+
+.cg-fx-ring {
+  position: absolute;
+  width: 76px;
+  height: 76px;
+  border: 3px solid #ffab45;
+  border-radius: 50%;
+  animation: cg-fx-ring 580ms ease-out both;
+}
+
+.cg-fx-particle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--color);
+  box-shadow: 0 0 5px var(--color);
+  animation: cg-fx-particle 600ms cubic-bezier(.15,.65,.3,1) both;
+}
+
+.cg-fx-word {
+  position: absolute;
+  white-space: nowrap;
+  font: 900 18px/1.1 system-ui, sans-serif;
+  letter-spacing: .045em;
+  color: #fff3a7;
+  text-shadow: -1px -1px #36202c, 1px -1px #36202c, -1px 1px #36202c, 1px 1px #36202c, 2px 3px #36202c;
+  --start-y: -28px;
+  --end-y: -67px;
+  animation: cg-fx-caption 690ms ease-out both;
+}
+
+.cg-fx-word-below {
+  --start-y: 26px;
+  --end-y: 59px;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  body:has(.cg-fx-layer[data-explosions="true"]) :where(button, [role="button"]):not(:disabled, [aria-disabled="true"], [data-disabled], [data-loading], [data-cg-fx-ignore]):hover {
+    filter: brightness(1.09) drop-shadow(0 0 8px #ffab45);
+  }
+}
+
+@keyframes cg-fx-explosion {
+  0% { opacity: .8; transform: translate(-50%, -50%) scale(.25) rotate(var(--rotation)); }
+  24% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(var(--rotation)); }
+  65% { opacity: .78; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.4) rotate(var(--rotation)); }
+}
+
+@keyframes cg-fx-ring {
+  from { opacity: .8; transform: translate(-50%, -50%) scale(.25); }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(2.1); }
+}
+
+@keyframes cg-fx-particle {
+  from { opacity: 1; transform: translate(-50%, -50%); }
+  to { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--spin)) scale(.5); }
+}
+
+@keyframes cg-fx-caption {
+  0% { opacity: 0; transform: translate(-50%, var(--start-y)) scale(.7) rotate(-6deg); }
+  20% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, var(--end-y)) scale(1.05) rotate(-6deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cg-fx-layer { display: none; }
+}

@@ -1,0 +1,75 @@
+[
+  {
+    "id": "index.contact_methods.contact_methods_type_id_value_contact_id_idx_e194e74e",
+    "label": "Create index contact_methods_type_id_value_contact_id_idx_e194e74e on contact_methods",
+    "summary": "Creates index contact_methods_type_id_value_contact_id_idx_e194e74e on contact_methods",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "contact_methods_type_id_value_contact_id_idx_e194e74e",
+        "table": "contact_methods"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"contact_methods_type_id_value_contact_id_idx_e194e74e\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "contact_methods_type_id_value_contact_id_idx_e194e74e"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"contact_methods_type_id_value_contact_id_idx_e194e74e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"contact_methods_type_id_value_contact_id_idx_e194e74e\"",
+        "sql": "CREATE INDEX \"contact_methods_type_id_value_contact_id_idx_e194e74e\" ON \"contact_methods\" (\"type_id\", \"value\", \"contact_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"contact_methods_type_id_value_contact_id_idx_e194e74e\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "contact_methods_type_id_value_contact_id_idx_e194e74e"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"contact_methods_type_id_value_contact_id_idx_e194e74e\""
+        }
+      },
+      {
+        "description": "verify index \"contact_methods_type_id_value_contact_id_idx_e194e74e\" on \"contact_methods\" covers (type_id, value, contact_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('contact_methods') WHERE name = 'contact_methods_type_id_value_contact_id_idx_e194e74e' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM pragma_index_info('contact_methods_type_id_value_contact_id_idx_e194e74e')) = 3 AND (SELECT COUNT(*) FROM pragma_index_info('contact_methods_type_id_value_contact_id_idx_e194e74e') WHERE (seqno, name) IN (VALUES (0, 'type_id'), (1, 'value'), (2, 'contact_id'))) = 3"
+      }
+    ]
+  },
+  {
+    "id": "data_migration.unique-standard-methods",
+    "label": "Enable unique phone numbers and emails",
+    "summary": "Leave shared addresses and numbers available for existing contacts",
+    "operationClass": "data",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "contact_method_types"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Leave shared addresses and numbers available for existing contacts",
+        "sql": "UPDATE contact_method_types SET is_unique = 1\n          WHERE lower(name) IN ('phone', 'email')\n          AND NOT EXISTS (\n            SELECT 1 FROM contact_methods WHERE type_id = contact_method_types.id\n            GROUP BY lower(trim(value)) HAVING count(DISTINCT contact_id) > 1\n          )"
+      }
+    ],
+    "postcheck": []
+  }
+]

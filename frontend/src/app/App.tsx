@@ -1,10 +1,31 @@
-import { Alert, Button, Center, Container, Loader, MantineProvider, Stack } from "@mantine/core";
+import {
+  createTheme,
+  Modal,
+  Alert,
+  Button,
+  Center,
+  Container,
+  Loader,
+  MantineProvider,
+  Stack,
+} from "@mantine/core";
 import { useEffect } from "react";
 import "@mantine/core/styles.css";
 import "./styles/global.css";
 import { AuthPage } from "@/pages/auth";
 import { ContactsPage } from "@/pages/contacts";
+import { ArcadeEffects } from "@/shared/ui/arcade-effects";
 import { useSession } from "./useSession";
+
+const theme = createTheme({
+  primaryColor: "indigo",
+  defaultRadius: "md",
+  components: {
+    Modal: Modal.extend({
+      defaultProps: { centered: true, overlayProps: { backgroundOpacity: 0.45 } },
+    }),
+  },
+});
 
 function AppContent() {
   const { session, signIn, signOut, retry } = useSession();
@@ -43,8 +64,9 @@ function AppContent() {
 
 export default function App() {
   return (
-    <MantineProvider defaultColorScheme="auto">
+    <MantineProvider theme={theme} defaultColorScheme="auto">
       <AppContent />
+      <ArcadeEffects />
     </MantineProvider>
   );
 }
