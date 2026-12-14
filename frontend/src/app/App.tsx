@@ -22,7 +22,7 @@ const theme = createTheme({
   defaultRadius: "md",
   components: {
     Modal: Modal.extend({
-      defaultProps: { centered: true, overlayProps: { backgroundOpacity: 0.35, blur: 2 } },
+      defaultProps: { centered: true, overlayProps: { backgroundOpacity: 0.45 } },
     }),
   },
 });

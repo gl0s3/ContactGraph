@@ -38,7 +38,7 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
   const seen = new WeakSet<Element>();
   let last = -Infinity;
   let lastInput = -Infinity;
-  let lastZoom = -Infinity;
+
   function remove(el: HTMLElement) {
     window.clearTimeout(active.get(el));
     active.delete(el);
@@ -156,6 +156,7 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
   }
   function input(e: Event) {
     const field = e.target;
+    if (field instanceof Element && field.closest("[data-contact-form]")) return;
     if (!(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement)) return;
     if (
       !field.matches(
@@ -166,13 +167,8 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
     const rect = field.getBoundingClientRect();
     emit("input", field, [rect.right - 10, rect.top + 5]);
   }
-  function graph(e: PointerEvent | WheelEvent) {
+  function graph(e: PointerEvent) {
     if (!(e.target instanceof Element) || !e.target.closest("[data-cg-graph]")) return;
-    if (e.type === "wheel") {
-      const now = performance.now();
-      if (now - lastZoom < 600) return;
-      lastZoom = now;
-    }
     emit("graph", e.target, [e.clientX, e.clientY]);
   }
   function submit(e: Event) {
@@ -191,7 +187,8 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
         if (record.attributeName === "aria-invalid") {
           if (
             record.target instanceof Element &&
-            record.target.getAttribute("aria-invalid") === "true"
+            record.target.getAttribute("aria-invalid") === "true" &&
+            !record.target.closest("[data-contact-form]")
           ) {
             emit("error", record.target);
           }
@@ -228,7 +225,6 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
   motion.addEventListener("change", motionChange);
   document.addEventListener("input", input, true);
   document.addEventListener("pointerup", graph, true);
-  document.addEventListener("wheel", graph, { capture: true, passive: true });
   document.addEventListener("keydown", keyDown, true);
   document.addEventListener("pointerdown", pointerDown, true);
   document.addEventListener("focusin", focus);
@@ -239,7 +235,6 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
   return () => {
     document.removeEventListener("input", input, true);
     document.removeEventListener("pointerup", graph, true);
-    document.removeEventListener("wheel", graph, true);
     document.removeEventListener("keydown", keyDown, true);
     document.removeEventListener("pointerdown", pointerDown, true);
     observer.disconnect();

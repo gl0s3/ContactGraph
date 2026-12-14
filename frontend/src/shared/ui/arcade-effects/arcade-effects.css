@@ -39,22 +39,28 @@ body:has(.cg-winter) {
 body:has(.cg-winter) .winter-panel {
   --frost: #c5edff;
   --ice: #8acff4;
-  --ice-surface: #f6fcfff5;
+  --ice-surface: #f6fcff;
   --ice-accent: #117bb6;
   border: 1px solid var(--ice);
   background:
+    linear-gradient(165deg, #e3faff55 0 2%, transparent 2% 4%, #d2f3ff26 4% 5%, transparent 5%),
     radial-gradient(ellipse at top left, var(--frost), transparent 40%),
     radial-gradient(ellipse at bottom right, var(--frost), transparent 38%),
     var(--ice-surface);
   box-shadow: inset 0 3px 14px #c5eeff88, 0 6px 24px #48baff22;
-  backdrop-filter: blur(7px);
+
 }
 
 [data-mantine-color-scheme="dark"] body:has(.cg-winter) .winter-panel {
   --frost: #235370;
   --ice: #589bc2;
-  --ice-surface: #132737f5;
+  --ice-surface: #132737;
   --ice-accent: #a5eaff;
+}
+
+body:has(.cg-winter) [data-cg-graph] {
+  box-shadow: inset 0 0 22px #8cd8ff33;
+  border: 1px solid var(--ice);
 }
 
 body:has(.cg-winter) .winter-panel .mantine-Modal-header {

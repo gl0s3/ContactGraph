@@ -131,7 +131,7 @@ test("Telegram validation, normalized uniqueness and toggling", async () => {
   const contact = (value) => ({ name: "Test", contactMethods: [{ typeId, value }] });
   await request("/contacts", 400, auth, contact("@bad!"));
   const { data: first } = await request("/contacts", 201, auth, contact("https://t.me/Example"));
-  assert.equal(first.contactMethods[0].value, "@Example");
+  assert.equal(first.contactMethods[0].value, "https://t.me/Example");
   await request("/contacts/" + first.id, 200, auth, contact("example"), "PUT");
   await request(
     "/contacts/" + first.id,

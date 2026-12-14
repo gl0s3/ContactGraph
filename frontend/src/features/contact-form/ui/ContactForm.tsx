@@ -14,10 +14,11 @@ import {
 import { CategoryManager } from "@/features/category-management";
 import { TypeManager } from "@/features/type-management/TypeManager";
 import type { useTypes } from "@/features/type-management/useTypes";
-import { isEmail, useForm } from "@mantine/form";
-import { PhoneField } from "./PhoneField";
+import { useForm } from "@mantine/form";
+import { MethodField } from "./MethodField";
+import { validateMethod } from "../model/validateMethod";
 import { createCategory, randomCategoryColor, type CategoryType } from "@/entities/category";
-import { telegramUsername, methodLabel, type ContactFormValues } from "@/entities/contact";
+import { methodLabel, type ContactFormValues } from "@/entities/contact";
 import { normalizePhone } from "../model/phone";
 
 interface ContactFormProps {
@@ -34,8 +35,6 @@ interface ContactFormProps {
   onSubmit: (values: ContactFormValues) => Promise<void>;
   onCancel: () => void;
 }
-
-const validateEmail = isEmail("Введите корректный адрес электронной почты");
 
 export function ContactForm({
   methods,
@@ -56,7 +55,7 @@ export function ContactForm({
   );
   const form = useForm<ContactFormValues>({
     initialValues,
-    validateInputOnChange: ["name"],
+    mode: "uncontrolled",
     validate: (values) => {
       const errors: Record<string, string> = {};
       if (!values.name.trim()) errors.name = "Введите имя";
@@ -65,14 +64,8 @@ export function ContactForm({
           const path = `${field}.${index}`;
           if (!row.typeId) errors[`${path}.typeId`] = "Выберите тип";
           const kind = field === "contactMethods" ? methodNames.get(row.typeId) : "date";
-          const value = row.value.trim();
-          if (!value) errors[`${path}.value`] = "Укажите значение";
-          else if (kind === "telegram" && !telegramUsername(value))
-            errors[`${path}.value`] = "Введите имя Telegram из 5–32 символов, например @username";
-          else if (kind === "phone" && !normalizePhone(value))
-            errors[`${path}.value`] = "Введите корректный номер телефона";
-          else if (kind === "email" && (value.length > 254 || validateEmail(value)))
-            errors[`${path}.value`] = "Введите корректный адрес электронной почты";
+          const issue = validateMethod(kind, row.value);
+          if (issue) errors[`${path}.value`] = issue;
         });
       }
       return errors;
@@ -82,7 +75,7 @@ export function ContactForm({
   const [categorySearch, setCategorySearch] = useState("");
   const [categoryError, setCategoryError] = useState("");
   const name = categorySearch.trim();
-  const selectedDrafts = form.values.categoryIds.filter((id) => id.startsWith("new:"));
+  const selectedDrafts = form.useWatchValue("categoryIds").filter((id) => id.startsWith("new:"));
   const canCreate =
     categoriesReady &&
     name &&
@@ -146,7 +139,7 @@ export function ContactForm({
               path={isDate ? "/important-date-types" : "/contact-method-types"}
               types={isDate ? dates : methods}
               onRemove={(id) => {
-                form.values[field].forEach((row, i) => {
+                form.getValues()[field].forEach((row, i) => {
                   if (row.typeId === String(id)) form.setFieldValue(`${field}.${i}.typeId`, "");
                 });
               }}
@@ -154,7 +147,7 @@ export function ContactForm({
           );
         })}
       </Group>
-      <form noValidate onSubmit={form.onSubmit(submit)}>
+      <form data-contact-form="" noValidate onSubmit={form.onSubmit(submit)}>
         {categoryError && (
           <Alert color="red" role="alert" mb="md">
             {categoryError}
@@ -175,6 +168,8 @@ export function ContactForm({
             {...form.getInputProps("lastName")}
           />
           <MultiSelect
+            comboboxProps={{ keepMounted: false }}
+            key={form.key("categoryIds")}
             label="Категории"
             data={categoryOptions}
             placeholder="Выбери или создай категорию"
@@ -213,10 +208,16 @@ export function ContactForm({
               )}
               {form.values[field].map((row, i) => {
                 const kind = isDate ? "date" : methodNames.get(row.typeId);
-                const valueProps = form.getInputProps(`${field}.${i}.value`);
+
                 return (
-                  <Group className="detail-row" align="end" key={i}>
+                  <Group
+                    className="detail-row"
+                    align="start"
+                    key={`${form.values[field].length}-${i}`}
+                  >
                     <Select
+                      comboboxProps={{ keepMounted: false }}
+                      key={form.key(`${field}.${i}.typeId`)}
                       label={isDate ? "Тип даты" : "Способ связи"}
                       data={types.items.map((t) => ({
                         value: String(t.id),
@@ -229,29 +230,14 @@ export function ContactForm({
                         form.clearFieldError(`${field}.${i}.value`);
                       }}
                     />
-                    {kind === "phone" ? (
-                      <PhoneField
-                        value={row.value}
-                        onChange={valueProps.onChange}
-                        error={valueProps.error}
+                    {isDate ? (
+                      <TextInput
+                        label="Дата"
+                        type="date"
+                        {...form.getInputProps(`importantDates.${i}.value`)}
                       />
                     ) : (
-                      <TextInput
-                        label={
-                          isDate
-                            ? "Дата"
-                            : kind === "telegram"
-                              ? "Telegram"
-                              : kind === "email"
-                                ? "Электронная почта"
-                                : "Значение"
-                        }
-                        placeholder={
-                          kind === "telegram" ? "@username или t.me/username" : undefined
-                        }
-                        type={isDate ? "date" : kind === "email" ? "email" : "text"}
-                        {...valueProps}
-                      />
+                      <MethodField key={row.typeId} form={form} index={i} kind={kind} />
                     )}
                     {isDate && (
                       <TextInput
@@ -260,6 +246,7 @@ export function ContactForm({
                       />
                     )}
                     <Button
+                      mt={{ base: 0, xs: 24 }}
                       variant="subtle"
                       color="red"
                       onClick={() => form.removeListItem(field, i)}

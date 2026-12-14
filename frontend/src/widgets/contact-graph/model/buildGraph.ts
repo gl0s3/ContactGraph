@@ -1,15 +1,13 @@
 import { methodLabel, type Contact } from "@/entities/contact";
 import type { Relation } from "@/entities/relation";
-interface Vertex {
+export interface Vertex {
   id: number | string;
   label: string;
   colors: string[];
   detail?: string;
 }
 
-interface Edge {
-  source: number | string;
-  target: number | string;
+export interface Edge {
   label: string;
   color: string;
   category: boolean;
@@ -22,10 +20,9 @@ export function buildGraph(
   selfId: number,
   showCategories: boolean,
   visible: Relation[],
-  dark: boolean,
 ) {
   const nodes: Vertex[] = [{ id: selfId, label: "Я", colors: ["#7950f2"] }];
-  const links: Edge[] = [];
+  const links: (Edge & { source: Vertex["id"]; target: Vertex["id"] })[] = [];
   const categories = new Set<number>();
   for (const contact of contacts) {
     nodes.push({
@@ -67,10 +64,16 @@ export function buildGraph(
       source: r.id1,
       target: r.id2,
       label: r.type.name,
-      color: dark ? "#74c0fc" : "#1971c2",
+      color: "#9775fa",
       category: false,
       curve: r.id1 < r.id2 ? bend : -bend,
     });
   }
-  return { nodes, links };
+  // force-graph replaces source and target IDs with nodes during layout.
+  const neighbors = new Map(nodes.map((node) => [node.id, new Set<Vertex["id"]>()]));
+  for (const { source, target } of links) {
+    neighbors.get(source)?.add(target);
+    neighbors.get(target)?.add(source);
+  }
+  return { nodes, links, neighbors };
 }

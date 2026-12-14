@@ -121,7 +121,7 @@ function animateWinter(
     pageHeight = scene.clientHeight;
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    const ratio = Math.min(window.devicePixelRatio, 2);
+    const ratio = Math.min(window.devicePixelRatio, 1.5);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -182,7 +182,8 @@ function animateWinter(
   let frame: number;
   let last = -Infinity;
   function tick(now: number) {
-    if (now - last >= 1000 / 30 - 1) {
+    // Keep a still winter scene behind the editor instead of repainting the full viewport.
+    if (now - last >= 1000 / 24 - 1 && !document.querySelector('[role="dialog"]')) {
       draw(now / 1000);
       last = now;
     }
