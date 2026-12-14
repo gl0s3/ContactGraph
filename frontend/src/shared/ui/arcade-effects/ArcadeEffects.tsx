@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import explosionUrl from "./explosion.png";
 import "./arcade-effects.css";
 import { installActionEffects, isEffectDisabled } from "./action-effects";
+import { WinterScene } from "./WinterScene";
 
 const preferenceKey = "contactgraph.arcade-effects";
 const maxBursts = 8;
@@ -138,6 +139,7 @@ export function ArcadeEffects() {
 
   return (
     <>
+      {enabled && <WinterScene />}
       <div ref={layerRef} className="cg-fx-layer" aria-hidden="true" />
       <button
         type="button"
