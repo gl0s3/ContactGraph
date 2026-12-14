@@ -1,11 +1,22 @@
+#root:has(.cg-winter) {
+  position: relative;
+  min-height: 100dvh;
+}
+
 .cg-winter {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
   pointer-events: none;
   z-index: -1;
   background: linear-gradient(#8edbff55, transparent 26%, transparent 65%, #76caff44);
+}
+
+.cg-winter canvas {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 100dvh;
 }
 
 body:has(.cg-winter) {
@@ -16,9 +27,44 @@ body:has(.cg-winter) {
   background: transparent;
 }
 
-#root:has(.cg-winter) .contacts-content,
-#root:has(.cg-winter) > .mantine-Container-root {
-  padding-block: 62px clamp(90px, 12vw, 170px);
+#root:has(.cg-winter) :is(.contacts-content, .auth-page) {
+  padding-block: 84px clamp(100px, 13vw, 184px);
+}
+
+#root:has(.cg-winter) .auth-page {
+  padding-top: 104px;
+}
+
+/* The form is portalled to body, outside the page root. */
+body:has(.cg-winter) .winter-panel {
+  --frost: #c5edff;
+  --ice: #8acff4;
+  --ice-surface: #f6fcfff5;
+  --ice-accent: #117bb6;
+  border: 1px solid var(--ice);
+  background:
+    radial-gradient(ellipse at top left, var(--frost), transparent 40%),
+    radial-gradient(ellipse at bottom right, var(--frost), transparent 38%),
+    var(--ice-surface);
+  box-shadow: inset 0 3px 14px #c5eeff88, 0 6px 24px #48baff22;
+  backdrop-filter: blur(7px);
+}
+
+[data-mantine-color-scheme="dark"] body:has(.cg-winter) .winter-panel {
+  --frost: #235370;
+  --ice: #589bc2;
+  --ice-surface: #132737f5;
+  --ice-accent: #a5eaff;
+}
+
+body:has(.cg-winter) .winter-panel .mantine-Modal-header {
+  background: linear-gradient(110deg, var(--frost), var(--ice-surface));
+}
+
+body:has(.cg-winter) .winter-panel :is(h2, .mantine-Modal-title)::before {
+  content: "❄" / "";
+  color: var(--ice-accent);
+  margin-inline-end: 0.5em;
 }
 
 .cg-fx-layer {

@@ -8,14 +8,20 @@ export function ThemeSwitcher() {
   const { explosions, setExplosions, winter, setWinter } = useEffectSettings();
 
   return (
-    <Flex align="center" gap={{ base: "xs", sm: "lg" }} wrap="nowrap" role="group" aria-label="Оформление">
+    <Flex
+      align="center"
+      gap={{ base: "xs", sm: "lg" }}
+      wrap="nowrap"
+      role="group"
+      aria-label="Оформление"
+    >
       <Switch
         size="md"
         color="dark.4"
         aria-label="Тёмная тема"
         title="Тёмная тема"
         label={
-          <Text span size="sm" visibleFrom="sm">
+          <Text span style={{ whiteSpace: "nowrap" }} size="sm" visibleFrom="sm">
             Тёмная тема
           </Text>
         }
@@ -31,7 +37,7 @@ export function ThemeSwitcher() {
         aria-label="Взрывы"
         title="Взрывы"
         label={
-          <Text span size="sm" visibleFrom="sm">
+          <Text span style={{ whiteSpace: "nowrap" }} size="sm" visibleFrom="sm">
             Взрывы
           </Text>
         }
@@ -47,7 +53,7 @@ export function ThemeSwitcher() {
         aria-label="Новогодняя тема"
         title="Новогодняя тема"
         label={
-          <Text span size="sm" visibleFrom="sm">
+          <Text span style={{ whiteSpace: "nowrap" }} size="sm" visibleFrom="sm">
             Новогодняя тема
           </Text>
         }

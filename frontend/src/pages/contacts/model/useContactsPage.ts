@@ -21,7 +21,7 @@ export function useContactsPage() {
   const [saveError, setSaveError] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formValues, setFormValues] = useState<ContactFormValues>(emptyContactFormValues);
-  const [formKey, setFormKey] = useState(0);
+  const [formOpen, setFormOpen] = useState(false);
 
   useEffect(() => {
     if (!created) return;
@@ -55,13 +55,16 @@ export function useContactsPage() {
 
   const resetForm = useCallback(() => {
     setSaveError("");
+    setFormOpen(false);
     setEditingId(null);
     setFormValues(emptyContactFormValues);
   }, []);
 
-  const startEditing = useCallback((contact: Contact) => {
-    setEditingId(contact.id);
-    setFormValues(contactToFormValues(contact));
+  const openForm = useCallback((contact?: Contact) => {
+    setCreated(null);
+    setFormOpen(true);
+    setEditingId(contact?.id ?? null);
+    setFormValues(contact ? contactToFormValues(contact) : emptyContactFormValues);
     setSaveError("");
   }, []);
 
@@ -75,7 +78,6 @@ export function useContactsPage() {
           const saved = await createContact(values);
           setCreated(saved);
           setContacts((current) => [saved, ...current.filter((c) => c.id !== saved.id)]);
-          setFormKey((k) => k + 1);
         } else {
           await updateContact(editingId, values);
         }
@@ -118,9 +120,9 @@ export function useContactsPage() {
     error,
     editingId,
     formValues,
-    formKey,
+    formOpen,
     loadContacts,
-    startEditing,
+    openForm,
     cancelEditing: resetForm,
     saveContact,
     removeContact,

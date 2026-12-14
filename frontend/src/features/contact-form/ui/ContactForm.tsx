@@ -4,7 +4,6 @@ import {
   Button,
   Group,
   MultiSelect,
-  Paper,
   SimpleGrid,
   Select,
   Textarea,
@@ -155,171 +154,164 @@ export function ContactForm({
           );
         })}
       </Group>
-      <Paper withBorder shadow="xs" radius="md" p="lg" mb="lg">
-        <Title order={2} size="h4" mb="md">
-          {isEditing ? "Редактировать контакт" : "Добавить контакт"}
-        </Title>
+      <form noValidate onSubmit={form.onSubmit(submit)}>
+        {categoryError && (
+          <Alert color="red" role="alert" mb="md">
+            {categoryError}
+          </Alert>
+        )}
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+          <TextInput
+            data-autofocus
+            label="Имя"
+            autoComplete="given-name"
+            withAsterisk
+            required
+            {...form.getInputProps("name")}
+          />
+          <TextInput
+            label="Фамилия"
+            autoComplete="family-name"
+            {...form.getInputProps("lastName")}
+          />
+          <MultiSelect
+            label="Категории"
+            data={categoryOptions}
+            placeholder="Выбери или создай категорию"
+            searchValue={categorySearch}
+            onSearchChange={setCategorySearch}
+            disabled={form.submitting || saving}
+            searchable
+            clearable
+            nothingFoundMessage="Категории не найдены"
+            {...form.getInputProps("categoryIds")}
+          />
+          <TextInput
+            label="Отчество"
+            autoComplete="additional-name"
+            {...form.getInputProps("secondName")}
+          />
+          <TextInput label="Адрес" {...form.getInputProps("address")} />
+          <Textarea label="Заметки" {...form.getInputProps("notes")} />
+        </SimpleGrid>
 
-        <form noValidate onSubmit={form.onSubmit(submit)}>
-          {categoryError && (
-            <Alert color="red" role="alert" mb="md">
-              {categoryError}
-            </Alert>
-          )}
-          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-            <TextInput
-              label="Имя"
-              autoComplete="given-name"
-              withAsterisk
-              required
-              {...form.getInputProps("name")}
-            />
-            <TextInput
-              label="Фамилия"
-              autoComplete="family-name"
-              {...form.getInputProps("lastName")}
-            />
-            <MultiSelect
-              label="Категории"
-              data={categoryOptions}
-              placeholder="Выбери или создай категорию"
-              searchValue={categorySearch}
-              onSearchChange={setCategorySearch}
-              disabled={form.submitting || saving}
-              searchable
-              clearable
-              nothingFoundMessage="Категории не найдены"
-              {...form.getInputProps("categoryIds")}
-            />
-            <TextInput
-              label="Отчество"
-              autoComplete="additional-name"
-              {...form.getInputProps("secondName")}
-            />
-            <TextInput label="Адрес" {...form.getInputProps("address")} />
-            <Textarea label="Заметки" {...form.getInputProps("notes")} />
-          </SimpleGrid>
-
-          {(["contactMethods", "importantDates"] as const).map((field) => {
-            const isDate = field === "importantDates";
-            const types = isDate ? dates : methods;
-            return (
-              <Stack key={field} mt="md" gap="xs">
-                <Title order={3} size="h5">
-                  {isDate ? "Важные даты" : "Способы связи"}
-                </Title>
-                {types.error && (
-                  <Alert color="red">
-                    {types.error}{" "}
-                    <Button variant="subtle" onClick={types.reload}>
-                      Повторить
-                    </Button>
-                  </Alert>
-                )}
-                {form.values[field].map((row, i) => {
-                  const kind = isDate ? "date" : methodNames.get(row.typeId);
-                  const valueProps = form.getInputProps(`${field}.${i}.value`);
-                  return (
-                    <Group className="detail-row" align="end" key={i}>
-                      <Select
-                        label={isDate ? "Тип даты" : "Способ связи"}
-                        data={types.items.map((t) => ({
-                          value: String(t.id),
-                          label: isDate ? t.name : methodLabel(t.name),
-                        }))}
-                        searchable
-                        {...form.getInputProps(`${field}.${i}.typeId`)}
-                        onChange={(id) => {
-                          form.setFieldValue(`${field}.${i}.typeId`, id ?? "");
-                          form.clearFieldError(`${field}.${i}.value`);
-                        }}
-                      />
-                      {kind === "phone" ? (
-                        <PhoneField
-                          value={row.value}
-                          onChange={valueProps.onChange}
-                          error={valueProps.error}
-                        />
-                      ) : (
-                        <TextInput
-                          label={
-                            isDate
-                              ? "Дата"
-                              : kind === "telegram"
-                                ? "Telegram"
-                                : kind === "email"
-                                  ? "Электронная почта"
-                                  : "Значение"
-                          }
-                          placeholder={
-                            kind === "telegram" ? "@username или t.me/username" : undefined
-                          }
-                          type={isDate ? "date" : kind === "email" ? "email" : "text"}
-                          {...valueProps}
-                        />
-                      )}
-                      {isDate && (
-                        <TextInput
-                          label="Примечание"
-                          {...form.getInputProps(`${field}.${i}.notes`)}
-                        />
-                      )}
-                      <Button
-                        variant="subtle"
-                        color="red"
-                        onClick={() => form.removeListItem(field, i)}
-                      >
-                        Убрать
-                      </Button>
-                    </Group>
-                  );
-                })}
-                <Group>
-                  <Button
-                    variant="light"
-                    disabled={!isDate && !methods.items.length}
-                    onClick={() =>
-                      form.insertListItem(field, {
-                        typeId: isDate
-                          ? ""
-                          : String(
-                              methods.items.find((t) => t.name.toLowerCase() === "telegram")?.id ??
-                                "",
-                            ),
-                        value: "",
-                        notes: "",
-                      })
-                    }
-                  >
-                    {isDate ? "Добавить дату" : "Добавить способ связи"}
+        {(["contactMethods", "importantDates"] as const).map((field) => {
+          const isDate = field === "importantDates";
+          const types = isDate ? dates : methods;
+          return (
+            <Stack key={field} mt="md" gap="xs">
+              <Title order={3} size="h5">
+                {isDate ? "Важные даты" : "Способы связи"}
+              </Title>
+              {types.error && (
+                <Alert color="red">
+                  {types.error}{" "}
+                  <Button variant="subtle" onClick={types.reload}>
+                    Повторить
                   </Button>
-                </Group>
-              </Stack>
-            );
-          })}
-          {saveError && (
-            <Alert color="red" role="alert" mt="md">
-              {saveError}
-            </Alert>
-          )}
-          <Group mt="md">
-            <Button type="submit" disabled={saving || form.submitting}>
-              {saving || form.submitting ? "Сохранение..." : isEditing ? "Сохранить" : "Добавить"}
-            </Button>
+                </Alert>
+              )}
+              {form.values[field].map((row, i) => {
+                const kind = isDate ? "date" : methodNames.get(row.typeId);
+                const valueProps = form.getInputProps(`${field}.${i}.value`);
+                return (
+                  <Group className="detail-row" align="end" key={i}>
+                    <Select
+                      label={isDate ? "Тип даты" : "Способ связи"}
+                      data={types.items.map((t) => ({
+                        value: String(t.id),
+                        label: isDate ? t.name : methodLabel(t.name),
+                      }))}
+                      searchable
+                      {...form.getInputProps(`${field}.${i}.typeId`)}
+                      onChange={(id) => {
+                        form.setFieldValue(`${field}.${i}.typeId`, id ?? "");
+                        form.clearFieldError(`${field}.${i}.value`);
+                      }}
+                    />
+                    {kind === "phone" ? (
+                      <PhoneField
+                        value={row.value}
+                        onChange={valueProps.onChange}
+                        error={valueProps.error}
+                      />
+                    ) : (
+                      <TextInput
+                        label={
+                          isDate
+                            ? "Дата"
+                            : kind === "telegram"
+                              ? "Telegram"
+                              : kind === "email"
+                                ? "Электронная почта"
+                                : "Значение"
+                        }
+                        placeholder={
+                          kind === "telegram" ? "@username или t.me/username" : undefined
+                        }
+                        type={isDate ? "date" : kind === "email" ? "email" : "text"}
+                        {...valueProps}
+                      />
+                    )}
+                    {isDate && (
+                      <TextInput
+                        label="Примечание"
+                        {...form.getInputProps(`${field}.${i}.notes`)}
+                      />
+                    )}
+                    <Button
+                      variant="subtle"
+                      color="red"
+                      onClick={() => form.removeListItem(field, i)}
+                    >
+                      Убрать
+                    </Button>
+                  </Group>
+                );
+              })}
+              <Group>
+                <Button
+                  variant="light"
+                  disabled={!isDate && !methods.items.length}
+                  onClick={() =>
+                    form.insertListItem(field, {
+                      typeId: isDate
+                        ? ""
+                        : String(
+                            methods.items.find((t) => t.name.toLowerCase() === "telegram")?.id ??
+                              "",
+                          ),
+                      value: "",
+                      notes: "",
+                    })
+                  }
+                >
+                  {isDate ? "Добавить дату" : "Добавить способ связи"}
+                </Button>
+              </Group>
+            </Stack>
+          );
+        })}
+        {saveError && (
+          <Alert color="red" role="alert" mt="md">
+            {saveError}
+          </Alert>
+        )}
+        <Group mt="md">
+          <Button type="submit" disabled={saving || form.submitting}>
+            {saving || form.submitting ? "Сохранение..." : isEditing ? "Сохранить" : "Добавить"}
+          </Button>
 
-            {isEditing && (
-              <Button
-                type="button"
-                variant="default"
-                onClick={onCancel}
-                disabled={form.submitting || saving}
-              >
-                Отмена
-              </Button>
-            )}
-          </Group>
-        </form>
-      </Paper>
+          <Button
+            type="button"
+            variant="default"
+            onClick={onCancel}
+            disabled={form.submitting || saving}
+          >
+            Отмена
+          </Button>
+        </Group>
+      </form>
     </>
   );
 }

@@ -1,5 +1,4 @@
 import { CheckIcon } from "@phosphor-icons/react";
-import { emptyContactFormValues } from "@/entities/contact";
 import { useTypes } from "@/features/type-management/useTypes";
 import { useCallback, useEffect, useState } from "react";
 import { Affix, Notification, Alert, Modal, Button, Box, Group } from "@mantine/core";
@@ -41,29 +40,7 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
 
   const methods = useTypes("/contact-method-types");
   const dates = useTypes("/important-date-types");
-  const renderForm = (editing: boolean) => (
-    <ContactForm
-      key={editing ? page.editingId : page.formKey}
-      methods={methods}
-      dates={dates}
-      saveError={editing === (page.editingId !== null) ? page.saveError : ""}
-      onCategoriesChanged={async () => {
-        await Promise.all([loadCategories(), page.loadContacts()]);
-      }}
-      initialValues={editing ? page.formValues : emptyContactFormValues}
-      categories={categories}
-      isEditing={editing}
-      saving={page.saving || (!editing && page.editingId !== null)}
-      categoriesReady={categoryStatus === "ready"}
-      onCategoryCreated={(category) =>
-        setCategories((current) =>
-          current.some(({ id }) => id === category.id) ? current : [...current, category],
-        )
-      }
-      onSubmit={page.saveContact}
-      onCancel={page.cancelEditing}
-    />
-  );
+  const editing = page.editingId !== null;
   return (
     <Box component="main" className="contacts-main" mih="100dvh">
       {page.created && (
@@ -106,17 +83,36 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
             </Button>
           </Alert>
         )}
-        {renderForm(false)}
-        {page.editingId !== null && (
+        {page.formOpen && (
           <Modal
             opened
-            title="Карточка контакта"
+            title={editing ? "Редактировать контакт" : "Добавить контакт"}
+            classNames={{ content: "winter-panel" }}
             size="xl"
             onClose={() => {
               if (!page.saving) page.cancelEditing();
             }}
           >
-            {renderForm(true)}
+            <ContactForm
+              methods={methods}
+              dates={dates}
+              saveError={page.saveError}
+              onCategoriesChanged={async () => {
+                await Promise.all([loadCategories(), page.loadContacts()]);
+              }}
+              initialValues={page.formValues}
+              categories={categories}
+              isEditing={editing}
+              saving={page.saving}
+              categoriesReady={categoryStatus === "ready"}
+              onCategoryCreated={(category) =>
+                setCategories((current) =>
+                  current.some(({ id }) => id === category.id) ? current : [...current, category],
+                )
+              }
+              onSubmit={page.saveContact}
+              onCancel={page.cancelEditing}
+            />
           </Modal>
         )}
         <Modal opened={!!selected} title="Карточка контакта" onClose={() => setSelectedId(null)}>
@@ -125,7 +121,7 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
               contact={selected}
               onEdit={(contact) => {
                 setSelectedId(null);
-                page.startEditing(contact);
+                page.openForm(contact);
               }}
               onDelete={(id) => void page.removeContact(id)}
             />
@@ -146,12 +142,13 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
         />
 
         <ContactList
+          onAdd={() => page.openForm()}
           onView={(c) => setSelectedId(c.id)}
           contacts={page.contacts}
           loading={page.loading}
           error={page.error}
           onRefresh={() => void page.loadContacts()}
-          onEdit={page.startEditing}
+          onEdit={page.openForm}
           onDelete={(id) => void page.removeContact(id)}
         />
       </Box>

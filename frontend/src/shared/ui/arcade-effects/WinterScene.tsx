@@ -101,7 +101,13 @@ function snowman(ctx: CanvasRenderingContext2D, beat: number, color: string) {
   ctx.restore();
 }
 
-function animateWinter(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
+function animateWinter(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  reducedMotion: boolean,
+) {
+  const scene = canvas.parentElement!;
+  let pageHeight = 0;
   let width = 0;
   let height = 0;
   const flakes = Array.from({ length: 650 }, () => ({
@@ -112,6 +118,7 @@ function animateWinter(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D)
   }));
 
   function resize() {
+    pageHeight = scene.clientHeight;
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     const ratio = Math.min(window.devicePixelRatio, 2);
@@ -122,11 +129,15 @@ function animateWinter(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D)
 
   function draw(time: number) {
     ctx.clearRect(0, 0, width, height);
+    const offset = Math.max(0, -scene.getBoundingClientRect().top);
     const count = Math.min(flakes.length, Math.ceil((width * height) / 2700) + 60);
     for (let i = 0; i < count; i++) {
       const { x, y, depth, phase } = flakes[i];
       const left = x * width + 24 * Math.sin(time + phase);
-      const top = ((y * (height + 60) + time * (28 + depth * 65)) % (height + 60)) - 30;
+      // Repeat the snow field in document coordinates without allocating a page-sized bitmap.
+      const period = height + 60;
+      const top =
+        ((y * period + time * (28 + depth * 65) + period - (offset % period)) % period) - 30;
       const radius = 1 + depth * 3;
       ctx.globalAlpha = 0.35 + depth * 0.55;
       if (i % 5 === 0) {
@@ -144,21 +155,28 @@ function animateWinter(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D)
       }
     }
     ctx.globalAlpha = 1;
-    const scale = Math.min(1.35, Math.max(0.62, width / 1150), height / 400);
-    for (let x = 0; x < width + 80; x += 80) {
-      oval(ctx, x, height + 12, 72, 32 + 8 * Math.sin(x), "#c7ebff");
-      oval(ctx, x, height + 16, 72, 32 + 8 * Math.sin(x), "#f6fcff");
+    if (offset < 70) {
+      ctx.save();
+      ctx.translate(0, -offset);
+      garland(ctx, width, time, 0);
+      garland(ctx, width, time, 1);
+      ctx.restore();
     }
-    const dancers = Math.max(2, Math.floor((width - 80) / (118 * scale)));
+    const bottom = pageHeight - offset;
+    if (bottom > height + 190) return;
+    const scale = Math.min(1.35, Math.max(0.62, width / 1150));
+    for (let x = 0; x < width + 80; x += 80) {
+      oval(ctx, x, bottom + 12, 72, 32 + 8 * Math.sin(x), "#c7ebff");
+      oval(ctx, x, bottom + 16, 72, 32 + 8 * Math.sin(x), "#f6fcff");
+    }
+    const dancers = Math.max(2, Math.floor(width / (118 * scale)));
     for (let i = 0; i < dancers; i++) {
       ctx.save();
-      ctx.translate(((i + 0.5) * (width - 80)) / dancers, height - 12);
+      ctx.translate(((i + 0.5) * width) / dancers, bottom - 12);
       ctx.scale(scale, scale);
       snowman(ctx, time * 4 + i * 1.2, colors[i % colors.length]);
       ctx.restore();
     }
-    garland(ctx, width, time, 0);
-    garland(ctx, width, time, 1);
   }
 
   let frame: number;
@@ -170,11 +188,19 @@ function animateWinter(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D)
     }
     frame = requestAnimationFrame(tick);
   }
-  resize();
-  const observer = new ResizeObserver(resize);
+  function redraw() {
+    draw(reducedMotion ? 0 : performance.now() / 1000);
+  }
+  const observer = new ResizeObserver(() => {
+    resize();
+    redraw();
+  });
+  observer.observe(scene);
   observer.observe(canvas);
-  frame = requestAnimationFrame(tick);
+  window.addEventListener("scroll", redraw, { passive: true });
+  if (!reducedMotion) frame = requestAnimationFrame(tick);
   return () => {
+    window.removeEventListener("scroll", redraw);
     observer.disconnect();
     cancelAnimationFrame(frame);
   };
@@ -187,8 +213,12 @@ export function WinterScene() {
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
-    if (canvas && ctx && !reducedMotion) return animateWinter(canvas, ctx);
+    if (canvas && ctx) return animateWinter(canvas, ctx, reducedMotion);
   }, [reducedMotion]);
 
-  return reducedMotion ? null : <canvas ref={ref} className="cg-winter" aria-hidden="true" />;
+  return (
+    <div className="cg-winter" aria-hidden="true">
+      <canvas ref={ref} />
+    </div>
+  );
 }

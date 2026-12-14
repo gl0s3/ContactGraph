@@ -1,4 +1,4 @@
-import { MagnifyingGlassIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react";
+import { UserPlusIcon, MagnifyingGlassIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import {
   Group,
@@ -18,6 +18,7 @@ interface ContactListProps {
   contacts: Contact[];
   loading: boolean;
   error: string;
+  onAdd: () => void;
   onRefresh: () => void;
   onView: (contact: Contact) => void;
   onEdit: (contact: Contact) => void;
@@ -28,6 +29,7 @@ export function ContactList({
   contacts,
   loading,
   error,
+  onAdd,
   onRefresh,
   onView,
   onEdit,
@@ -61,13 +63,18 @@ export function ContactList({
 
   return (
     <Paper withBorder shadow="xs" radius="md" p="lg">
-      <Group mb="md" gap="xs">
-        <Title order={2} size="h4">
-          Контакты
-        </Title>
-        <Badge variant="light">
-          {visibleContacts.length} / {contacts.length}
-        </Badge>
+      <Group mb="md" justify="space-between">
+        <Group gap="xs">
+          <Title order={2} size="h4">
+            Контакты
+          </Title>
+          <Badge variant="light">
+            {visibleContacts.length} / {contacts.length}
+          </Badge>
+        </Group>
+        <Button leftSection={<UserPlusIcon size={18} />} onClick={onAdd}>
+          Добавить контакт
+        </Button>
       </Group>
 
       {error && (

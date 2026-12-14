@@ -82,7 +82,7 @@ export function ContactGraph({ contacts, selfId, relationsVersion, onView }: Pro
   );
 
   return (
-    <Paper withBorder p="lg" radius="md" my="lg">
+    <Paper className="winter-panel" withBorder p="lg" radius="md" my="lg">
       <Title order={2} size="h4" mb="md">
         Граф связей
       </Title>

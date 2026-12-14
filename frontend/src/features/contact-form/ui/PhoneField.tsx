@@ -2,7 +2,7 @@ import { useState, type ClipboardEvent, type ReactNode } from "react";
 import { Group, PhoneInput, Text, type PhoneInputCountryData } from "@mantine/core";
 import { CheckIcon } from "@phosphor-icons/react";
 import { getCountryCallingCode, type CountryCode } from "libphonenumber-js/max";
-import { getDefaultCountry, normalizePhone, parsePhone } from "../model/phone";
+import { normalizePhone, parsePhone } from "../model/phone";
 const countryNames = new Intl.DisplayNames("ru", { type: "region" });
 
 function getCountryLabel(country: PhoneInputCountryData) {
@@ -32,7 +32,7 @@ export function PhoneField({
   onChange: (value: string) => void;
   error?: ReactNode;
 }) {
-  const defaultCountry = parsePhone(value)?.country ?? getDefaultCountry(navigator.languages);
+  const defaultCountry = parsePhone(value)?.country ?? "RU";
   const [country, setCountry] = useState<CountryCode | undefined>(defaultCountry);
   const phone = { number: value, country };
   const phoneIsValid = normalizePhone(value, country);
