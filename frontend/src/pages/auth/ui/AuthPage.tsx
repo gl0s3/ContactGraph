@@ -1,3 +1,4 @@
+import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { useState } from "react";
 import {
   Alert,
@@ -57,6 +58,7 @@ export function AuthPage({ onSuccess }: { onSuccess: (result: AuthResult) => voi
       const result = isRegistering
         ? await register({ ...credentials, name: name.trim() })
         : await login(credentials);
+      playActionEffect("success");
       onSuccess(result);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Не удалось выполнить запрос");
@@ -73,73 +75,79 @@ export function AuthPage({ onSuccess }: { onSuccess: (result: AuthResult) => voi
   }
 
   return (
-    <Container component="main" size={460} py="xl">
-      <Group justify="space-between" mb={40}>
-        <Anchor href="/" fw={600}>
-          ContactGraph
-        </Anchor>
+    <Container component="main" className="auth-page" size="sm">
+      <Group justify="center" wrap="nowrap" mb="xl">
         <ThemeSwitcher />
       </Group>
 
-      <Title ta="center" order={1}>
-        {isRegistering ? "Создайте аккаунт" : "С возвращением!"}
-      </Title>
-      <Text c="dimmed" size="sm" ta="center" mt="xs">
-        {isRegistering ? "Уже есть аккаунт?" : "Ещё нет аккаунта?"}{" "}
-        <Anchor
-          component="button"
-          type="button"
-          size="sm"
-          disabled={submitting}
-          onClick={switchMode}
-        >
-          {isRegistering ? "Войти" : "Зарегистрироваться"}
-        </Anchor>
-      </Text>
+      <Stack gap={0} maw={430} mx="auto">
+        <Title ta="center" order={1}>
+          {isRegistering ? "Создайте аккаунт" : "С возвращением!"}
+        </Title>
+        <Text c="dimmed" size="sm" ta="center" mt="xs">
+          {isRegistering ? "Уже есть аккаунт?" : "Ещё нет аккаунта?"}{" "}
+          <Anchor
+            component="button"
+            type="button"
+            size="sm"
+            disabled={submitting}
+            onClick={switchMode}
+          >
+            {isRegistering ? "Войти" : "Зарегистрироваться"}
+          </Anchor>
+        </Text>
 
-      <Paper withBorder shadow="md" p={{ base: "md", sm: "xl" }} mt="xl" radius="md">
-        <form method="post" noValidate onSubmit={form.onSubmit(submit)}>
-          <Stack gap="md">
-            {isRegistering && (
-              <TextInput label="Имя" autoComplete="name" required {...form.getInputProps("name")} />
-            )}
-            <TextInput
-              label="Электронная почта"
-              placeholder="name@example.com"
-              type="email"
-              autoComplete="email"
-              required
-              {...form.getInputProps("email")}
-            />
-            <PasswordInput
-              key={isRegistering ? "new-password" : "current-password"}
-              label="Пароль"
-              description={isRegistering ? "Не менее 8 символов" : undefined}
-              autoComplete={isRegistering ? "new-password" : "current-password"}
-              visibilityToggleButtonProps={{ "aria-label": "Показать или скрыть пароль" }}
-              required
-              {...form.getInputProps("password")}
-            />
-            {isRegistering && (
-              <PasswordInput
-                label="Повторите пароль"
-                autoComplete="new-password"
-                visibilityToggleButtonProps={{ "aria-label": "Показать или скрыть повтор пароля" }}
+        <Paper withBorder shadow="md" p={{ base: "md", sm: "xl" }} mt="xl" radius="md">
+          <form method="post" noValidate onSubmit={form.onSubmit(submit)}>
+            <Stack gap="md">
+              {isRegistering && (
+                <TextInput
+                  label="Имя"
+                  autoComplete="name"
+                  required
+                  {...form.getInputProps("name")}
+                />
+              )}
+              <TextInput
+                label="Электронная почта"
+                placeholder="name@example.com"
+                type="email"
+                autoComplete="email"
                 required
-                {...form.getInputProps("confirmPassword")}
+                {...form.getInputProps("email")}
               />
-            )}
-            {error && (
-              <Alert color="red" role="alert">
-                {error}
-              </Alert>
-            )}
-            <Button type="submit" fullWidth loading={submitting}>
-              {isRegistering ? "Создать аккаунт" : "Войти"}
-            </Button>
-          </Stack>
-        </form>
-      </Paper>
+              <PasswordInput
+                key={isRegistering ? "new-password" : "current-password"}
+                label="Пароль"
+                description={isRegistering ? "Не менее 8 символов" : undefined}
+                autoComplete={isRegistering ? "new-password" : "current-password"}
+                visibilityToggleButtonProps={{ "aria-label": "Показать или скрыть пароль" }}
+                required
+                {...form.getInputProps("password")}
+              />
+              {isRegistering && (
+                <PasswordInput
+                  label="Повторите пароль"
+                  autoComplete="new-password"
+                  visibilityToggleButtonProps={{
+                    "aria-label": "Показать или скрыть повтор пароля",
+                  }}
+                  required
+                  {...form.getInputProps("confirmPassword")}
+                />
+              )}
+              {error && (
+                <Alert color="red" role="alert">
+                  {error}
+                </Alert>
+              )}
+              <Button type="submit" fullWidth loading={submitting}>
+                {isRegistering ? "Создать аккаунт" : "Войти"}
+              </Button>
+            </Stack>
+          </form>
+        </Paper>
+      </Stack>
     </Container>
   );
 }

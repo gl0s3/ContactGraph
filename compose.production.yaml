@@ -1,0 +1,34 @@
+name: contactgraph-production
+services:
+  backend:
+    build: ./backend
+    init: true
+    env_file: ./backend/.env
+    environment:
+      NODE_ENV: production
+      TRUST_PROXY: "1"
+      PORT: "3000"
+      CONTACTGRAPH_DB_PATH: /data/contacts.db
+    volumes:
+      - database:/data
+    command: ["sh", "-c", "npm run db:migrate && exec npm start"]
+    restart: unless-stopped
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.production
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN to the public hostname}
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/data
+      - config:/config
+    restart: unless-stopped
+volumes:
+  database:
+  certificates:
+  config:
