@@ -20,9 +20,10 @@ services:
     volumes:
       - database:/data
       - ./backend/src:/app/src:ro
+      - ./backend/prisma:/app/prisma:ro
+      - ./backend/migrations:/app/migrations:ro
 
-    command: >
-      sh -c "npm run db:migrate && npm run dev"
+    command: ["sh", "-c", "npm run db:migrate && exec ./node_modules/.bin/tsx watch src/server.ts"]
 
     healthcheck:
       test:

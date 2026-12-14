@@ -1,3 +1,5 @@
+import { WinterScene } from "./WinterScene";
+import { Affix, Button, Box } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
 import explosionUrl from "./explosion.png";
 import "./arcade-effects.css";
@@ -138,18 +140,25 @@ export function ArcadeEffects() {
 
   return (
     <>
-      <div ref={layerRef} className="cg-fx-layer" aria-hidden="true" />
-      <button
-        type="button"
-        className="cg-fx-toggle"
-        data-cg-fx-ignore=""
-        aria-label="Аркадные спецэффекты"
-        aria-pressed={enabled}
-        title={enabled ? "Выключить спецэффекты" : "Включить спецэффекты"}
-        onClick={toggle}
-      >
-        <span aria-hidden="true">{enabled ? "✦ FX ON" : "✦ FX OFF"}</span>
-      </button>
+      {enabled && <WinterScene />}
+      <Box ref={layerRef} className="cg-fx-layer" aria-hidden="true" />
+      <Affix position={{ bottom: 12, right: 12 }} zIndex={90}>
+        <Button
+          size="compact-sm"
+          radius="xl"
+          color={enabled ? "orange" : "gray"}
+          variant={enabled ? "filled" : "default"}
+          type="button"
+          className="cg-fx-toggle"
+          data-cg-fx-ignore=""
+          aria-label="Аркадные спецэффекты"
+          aria-pressed={enabled}
+          title={enabled ? "Выключить спецэффекты" : "Включить спецэффекты"}
+          onClick={toggle}
+        >
+          <span aria-hidden="true">{enabled ? "✦ FX ON" : "✦ FX OFF"}</span>
+        </Button>
+      </Affix>
     </>
   );
 }

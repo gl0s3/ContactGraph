@@ -1,8 +1,15 @@
+import { DeleteButton } from "@/shared/ui/DeleteButton";
 import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { useEffect, useState, type SubmitEvent } from "react";
 import { Button, Group, Modal, Paper, Radio, Select, SimpleGrid, Text, Title } from "@mantine/core";
 import type { Contact } from "@/entities/contact";
-import { createRelation, deleteRelation, fetchRelations, type Relation } from "@/entities/relation";
+import {
+  updateRelation,
+  createRelation,
+  deleteRelation,
+  fetchRelations,
+  type Relation,
+} from "@/entities/relation";
 
 import { TypeManager } from "@/features/type-management/TypeManager";
 import { useTypes } from "@/features/type-management/useTypes";
@@ -14,6 +21,7 @@ interface RelationFormProps {
 }
 
 export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps) {
+  const [editing, setEditing] = useState<Relation | null>(null);
   const [id1, setId1] = useState<string | null>(null);
   const [id2, setId2] = useState<string | null>(null);
   const [typeId, setTypeId] = useState<string | null>(null);
@@ -56,7 +64,6 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
   }, [opened]);
 
   async function remove(r: Relation) {
-    if (!window.confirm("Удалить выбранную направленную связь?")) return;
     setListError("");
     setBusy(true);
     try {
@@ -78,13 +85,15 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
     setSaving(true);
     setError("");
     try {
-      await createRelation({
+      const data = {
         id1: Number(id1),
         id2: Number(id2),
         typeId: Number(typeId),
         bidirectional: direction === "two-way",
-      });
-
+      };
+      if (editing) await updateRelation(editing, data);
+      else await createRelation(data);
+      setEditing(null);
       playActionEffect("success");
       onChanged();
 
@@ -102,9 +111,14 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
   return (
     <Paper withBorder shadow="xs" radius="md" p="lg" mb="lg">
       <Title order={2} size="h4" mb="md">
-        Добавить связь
+        {editing ? "Изменить связь" : "Добавить связь"}
       </Title>
 
+      {editing && (
+        <Text size="sm" mb="sm">
+          Изменяется одно направление. Существующая обратная связь сохранится.
+        </Text>
+      )}
       <form onSubmit={handleSubmit}>
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <Select
@@ -169,21 +183,38 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
 
         <Group mt="md">
           <Button type="submit" loading={saving} disabled={!id1 || !id2 || !typeId || id1 === id2}>
-            Добавить связь
+            {editing ? "Сохранить связь" : "Добавить связь"}
           </Button>
-          <Button
-            type="button"
-            variant="default"
-            disabled={saving}
-            onClick={() => {
-              setListError("");
-              setLoading(true);
-              setRelations([]);
-              setOpened(true);
-            }}
-          >
-            Управление связями
-          </Button>
+          {editing ? (
+            <Button
+              disabled={saving}
+              variant="default"
+              onClick={() => {
+                setEditing(null);
+                setId1(null);
+                setId2(null);
+                setTypeId(null);
+                setDirection("one-way");
+                setError("");
+              }}
+            >
+              Отмена
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="default"
+              disabled={saving}
+              onClick={() => {
+                setListError("");
+                setLoading(true);
+                setRelations([]);
+                setOpened(true);
+              }}
+            >
+              Управление связями
+            </Button>
+          )}
           <TypeManager
             title="Типы связей"
             path="/relation-types"
@@ -220,9 +251,28 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
             <Text>
               {people.get(r.id1)} → {people.get(r.id2)} · {r.type.name}
             </Text>
-            <Button variant="subtle" color="red" disabled={busy} onClick={() => void remove(r)}>
-              Удалить связь
+            <Button
+              variant="light"
+              disabled={busy}
+              onClick={() => {
+                setEditing(r);
+                setId1(String(r.id1));
+                setId2(String(r.id2));
+                setTypeId(String(r.typeId));
+                setDirection("one-way");
+                setError("");
+                setOpened(false);
+              }}
+            >
+              Изменить
             </Button>
+            <DeleteButton
+              disabled={busy}
+              question={`Удалить связь «${people.get(r.id1)} → ${people.get(r.id2)} · ${r.type.name}»?`}
+              onConfirm={() => void remove(r)}
+            >
+              Удалить связь
+            </DeleteButton>
           </Group>
         ))}
       </Modal>

@@ -2,8 +2,18 @@ import explosionUrl from "./explosion.png";
 import "./action-effects.css";
 
 type Kind =
-  "focus" | "select" | "submit" | "portal" | "error" | "theme" | "graph" | "success" | "delete";
+  | "input"
+  | "focus"
+  | "select"
+  | "submit"
+  | "portal"
+  | "error"
+  | "theme"
+  | "graph"
+  | "success"
+  | "delete";
 const styles: Record<Kind, [string, string]> = {
+  input: ["", "#38bdf8"],
   focus: ["", "#62d9ff"],
   select: ["SELECTED!", "#c084fc"],
   submit: ["LAUNCH!", "#fbbf24"],
@@ -26,7 +36,9 @@ export function isEffectDisabled(target: Element) {
 export function installActionEffects(layer: HTMLElement, motion: MediaQueryList) {
   const active = new Map<HTMLElement, number>();
   const seen = new WeakSet<Element>();
-  let last = 0;
+  let last = -Infinity;
+  let lastInput = -Infinity;
+  let lastZoom = -Infinity;
   function remove(el: HTMLElement) {
     window.clearTimeout(active.get(el));
     active.delete(el);
@@ -39,6 +51,10 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
     if (motion.matches || (target && isEffectDisabled(target))) return;
     const now = performance.now();
     if (kind === "focus" && now - last < 120) return;
+    if (kind === "input") {
+      if (now - lastInput < 160) return;
+      lastInput = now;
+    }
     last = now;
     if (active.size >= 6) {
       const first = active.keys().next().value;
@@ -53,13 +69,13 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
     el.style.setProperty("--fx", color);
     el.style.left = `${Math.max(0, Math.min(innerWidth, x))}px`;
     el.style.top = `${Math.max(0, Math.min(innerHeight, y))}px`;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (kind === "input" ? 1 : 3); i++) {
       const ring = document.createElement("i");
       ring.className = "cg-action-ring";
       ring.style.setProperty("--delay", `${i * 85}ms`);
       el.append(ring);
     }
-    const count = kind === "focus" ? 5 : 20;
+    const count = kind === "focus" || kind === "input" ? 5 : 20;
     for (let i = 0; i < count; i++) {
       const p = document.createElement("i");
       p.className = "cg-action-spark";
@@ -71,9 +87,10 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
       el.append(p);
     }
     if (
-      kind !== "select" ||
-      keyboard ||
-      target?.matches('select, input[type="date"], input[type="color"]')
+      kind !== "input" &&
+      (kind !== "select" ||
+        keyboard ||
+        target?.matches('select, input[type="date"], input[type="color"]'))
     ) {
       const img = document.createElement("img");
       img.src = explosionUrl;
@@ -100,6 +117,15 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
   function keyDown(event: KeyboardEvent) {
     keyboard = true;
     if (event.repeat || !(event.target instanceof Element)) return;
+    if (event.key === "Enter" && event.target.hasAttribute("aria-activedescendant")) {
+      emit("select", event.target);
+    }
+    if (
+      event.key === "Escape" &&
+      event.target.closest('[role="dialog"], [role="menu"], [aria-expanded="true"]')
+    ) {
+      emit("portal", event.target);
+    }
     if (event.target.matches('[role="slider"]') && /^(Arrow|Home|End|Page)/.test(event.key)) {
       emit("select", event.target);
     }
@@ -127,7 +153,27 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
     if (!(e.target instanceof Element)) return;
     const option = e.target.closest('[role="option"], [role="menuitem"]');
     if (option) emit("select", option);
-    if (e.target instanceof HTMLCanvasElement) emit("graph", e.target, [e.clientX, e.clientY]);
+  }
+  function input(e: Event) {
+    const field = e.target;
+    if (!(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement)) return;
+    if (
+      !field.matches(
+        'textarea, input:is([type="text"], [type="search"], [type="tel"], [type="email"], [type="number"], [type="url"], :not([type]))',
+      )
+    )
+      return;
+    const rect = field.getBoundingClientRect();
+    emit("input", field, [rect.right - 10, rect.top + 5]);
+  }
+  function graph(e: PointerEvent | WheelEvent) {
+    if (!(e.target instanceof Element) || !e.target.closest("[data-cg-graph]")) return;
+    if (e.type === "wheel") {
+      const now = performance.now();
+      if (now - lastZoom < 600) return;
+      lastZoom = now;
+    }
+    emit("graph", e.target, [e.clientX, e.clientY]);
   }
   function submit(e: Event) {
     if (e.target instanceof HTMLFormElement)
@@ -142,7 +188,14 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
   const observer = new MutationObserver((records) => {
     for (const record of records) {
       if (record.type === "attributes") {
-        emit("theme");
+        if (record.attributeName === "aria-invalid") {
+          if (
+            record.target instanceof Element &&
+            record.target.getAttribute("aria-invalid") === "true"
+          ) {
+            emit("error", record.target);
+          }
+        } else emit("theme");
         continue;
       }
       for (const node of Array.from(record.addedNodes)) {
@@ -159,7 +212,12 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
       }
     }
   });
-  observer.observe(document.body, { childList: true, subtree: true });
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["aria-invalid"],
+  });
   observer.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["data-mantine-color-scheme"],
@@ -168,6 +226,9 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
     if (motion.matches) clear();
   };
   motion.addEventListener("change", motionChange);
+  document.addEventListener("input", input, true);
+  document.addEventListener("pointerup", graph, true);
+  document.addEventListener("wheel", graph, { capture: true, passive: true });
   document.addEventListener("keydown", keyDown, true);
   document.addEventListener("pointerdown", pointerDown, true);
   document.addEventListener("focusin", focus);
@@ -176,6 +237,9 @@ export function installActionEffects(layer: HTMLElement, motion: MediaQueryList)
   document.addEventListener("submit", submit, true);
   document.addEventListener("cg-action-effect", semantic);
   return () => {
+    document.removeEventListener("input", input, true);
+    document.removeEventListener("pointerup", graph, true);
+    document.removeEventListener("wheel", graph, true);
     document.removeEventListener("keydown", keyDown, true);
     document.removeEventListener("pointerdown", pointerDown, true);
     observer.disconnect();

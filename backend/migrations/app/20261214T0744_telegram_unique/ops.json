@@ -1,0 +1,54 @@
+[
+  {
+    "id": "column.contact_method_types.is_unique",
+    "label": "Add column is_unique on contact_method_types",
+    "summary": "Adds column is_unique on contact_method_types",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "column",
+        "name": "is_unique",
+        "table": "contact_method_types"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"is_unique\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM pragma_table_info(?1) WHERE \"name\" = ?2",
+        "params": [
+          "contact_method_types",
+          "is_unique"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"is_unique\" on \"contact_method_types\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"is_unique\"",
+        "sql": "ALTER TABLE \"contact_method_types\" ADD COLUMN \"is_unique\" INTEGER DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"is_unique\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM pragma_table_info(?1) WHERE \"name\" = ?2",
+        "params": [
+          "contact_method_types",
+          "is_unique"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"is_unique\" on \"contact_method_types\""
+        }
+      },
+      {
+        "description": "verify column \"is_unique\" on \"contact_method_types\" has type INTEGER and is required",
+        "sql": "SELECT COUNT(*) > 0 FROM pragma_table_info('contact_method_types') WHERE name = 'is_unique' AND LOWER(type) = 'integer' AND \"notnull\" = 1"
+      }
+    ]
+  }
+]

@@ -17,9 +17,17 @@ export function useContactsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  const [created, setCreated] = useState<Contact | null>(null);
+  const [saveError, setSaveError] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formValues, setFormValues] = useState<ContactFormValues>(emptyContactFormValues);
   const [formKey, setFormKey] = useState(0);
+
+  useEffect(() => {
+    if (!created) return;
+    const timeout = window.setTimeout(() => setCreated(null), 6000);
+    return () => window.clearTimeout(timeout);
+  }, [created]);
 
   const requestContacts = useCallback(
     () =>
@@ -46,24 +54,28 @@ export function useContactsPage() {
   }, [requestContacts]);
 
   const resetForm = useCallback(() => {
+    setSaveError("");
     setEditingId(null);
     setFormValues(emptyContactFormValues);
-    setFormKey((k) => k + 1);
   }, []);
 
   const startEditing = useCallback((contact: Contact) => {
     setEditingId(contact.id);
     setFormValues(contactToFormValues(contact));
-    setFormKey((k) => k + 1);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setSaveError("");
   }, []);
 
   const saveContact = useCallback(
     async (values: ContactFormValues) => {
+      setSaveError("");
+      setCreated(null);
       setSaving(true);
       try {
         if (editingId === null) {
-          await createContact(values);
+          const saved = await createContact(values);
+          setCreated(saved);
+          setContacts((current) => [saved, ...current.filter((c) => c.id !== saved.id)]);
+          setFormKey((k) => k + 1);
         } else {
           await updateContact(editingId, values);
         }
@@ -72,7 +84,7 @@ export function useContactsPage() {
         await loadContacts();
       } catch (err) {
         console.error("Ошибка сохранения:", err);
-        setError(err instanceof Error ? err.message : "Не удалось сохранить контакт");
+        setSaveError(err instanceof Error ? err.message : "Не удалось сохранить контакт");
       } finally {
         setSaving(false);
       }
@@ -82,9 +94,9 @@ export function useContactsPage() {
 
   const removeContact = useCallback(
     async (id: number) => {
-      if (!window.confirm("Удалить контакт?")) return;
       try {
         await deleteContact(id);
+        setCreated((current) => (current?.id === id ? null : current));
         playActionEffect("delete");
         if (editingId === id) resetForm();
         await loadContacts();
@@ -98,7 +110,10 @@ export function useContactsPage() {
 
   return {
     contacts,
+    created,
+    setCreated,
     loading,
+    saveError,
     saving,
     error,
     editingId,

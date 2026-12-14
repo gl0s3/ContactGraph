@@ -1,3 +1,4 @@
+import { DeleteButton } from "@/shared/ui/DeleteButton";
 import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { Alert, Badge, Button, ColorInput, Group, Modal, Stack, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
@@ -78,19 +79,12 @@ export function CategoryManager({ categories, onChanged }: CategoryManagerProps)
                   Изменить
                 </Button>
                 {!category.isDefault && (
-                  <Button
+                  <DeleteButton
                     size="compact-xs"
-                    variant="subtle"
-                    color="red"
                     disabled={busy}
-                    onClick={() => {
-                      if (window.confirm(`Удалить категорию «${category.name}»?`)) {
-                        void mutate(() => deleteCategory(category.id), "delete");
-                      }
-                    }}
-                  >
-                    Удалить
-                  </Button>
+                    question={`Удалить категорию «${category.name}»?`}
+                    onConfirm={() => void mutate(() => deleteCategory(category.id), "delete")}
+                  />
                 )}
               </Group>
             </Group>

@@ -77,3 +77,7 @@ export function methodLabel(name: string) {
       return name;
   }
 }
+
+export function telegramUsername(value: string) {
+  return /^(?:@|(?:https?:\/\/)?t\.me\/)?([a-z][a-z0-9_]{3,30}[a-z0-9])$/i.exec(value.trim())?.[1];
+}

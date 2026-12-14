@@ -1,7 +1,7 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import { and, or } from "@prisma/orm-sqlite/orm-client";
 import { db } from "../../prisma/db";
-import { EMAIL_TYPE, PHONE_TYPE } from "./types";
+import { checkUniqueMethods, telegramUsername, EMAIL_TYPE, PHONE_TYPE } from "./types";
 
 // Ошибка, если запись не принадлежит пользователю
 // или вообще не существует.
@@ -53,7 +53,7 @@ async function saveContactMethod(
   let type = types.find((candidate) => candidate.name === name) ?? types[0];
 
   if (!type && value) {
-    type = await tx.orm.ContactMethodType.create({ userId, name, isDefault: 1 });
+    type = await tx.orm.ContactMethodType.create({ userId, name, isDefault: 1, isUnique: 1 });
   }
   if (!type) {
     if (value) throw new Error("Не удалось создать тип контактных данных");
@@ -74,6 +74,7 @@ async function saveContactMethod(
   } else {
     await tx.orm.ContactMethod.create({ contactId, typeId: type.id, value });
   }
+  if (type.isUnique) await checkUniqueMethods(tx, type);
 }
 
 async function saveCategories(
@@ -112,14 +113,16 @@ async function saveDetails(
 ) {
   if (data.contactMethods) {
     const types = new Map(
-      (await tx.orm.ContactMethodType.where({ userId }).all()).map((type) => [
-        type.id,
-        type.name.toLowerCase(),
-      ]),
+      (await tx.orm.ContactMethodType.where({ userId }).all()).map((type) => [type.id, type]),
     );
     for (const method of data.contactMethods) {
-      const type = types.get(method.typeId);
+      const type = types.get(method.typeId)?.name.toLowerCase();
       if (!type) throw new ResourceNotFoundError("Тип способа связи не найден");
+      if (type === "telegram") {
+        const username = telegramUsername(method.value);
+        if (!username) throw new ContactInputError("Введите корректное имя пользователя Telegram");
+        method.value = "@" + username;
+      }
       if (type === PHONE_TYPE.toLowerCase() && !isValidPhone(method.value))
         throw new ContactInputError("Введите телефон в международном формате");
       if (type === EMAIL_TYPE.toLowerCase() && !isValidEmail(method.value))
@@ -130,6 +133,10 @@ async function saveDetails(
       await tx.orm.ContactMethod.createAll(
         data.contactMethods.map((item) => ({ ...item, contactId })),
       );
+    for (const id of new Set(data.contactMethods.map((m) => m.typeId))) {
+      const type = types.get(id);
+      if (type?.isUnique) await checkUniqueMethods(tx, type);
+    }
   }
   if (data.importantDates) {
     const owned = new Set(
@@ -303,4 +310,24 @@ export async function createBidirectionalRelation(userId: number, data: Relation
 export async function deleteRelation(userId: number, data: RelationData) {
   await checkRelationOwnership(userId, data);
   return db.orm.Relation.where(data).deleteAndCount();
+}
+
+export async function updateRelation(
+  userId: number,
+  previous: RelationData,
+  next: RelationData,
+  bidirectional: boolean,
+) {
+  await checkRelationOwnership(userId, previous);
+  await checkRelationOwnership(userId, next);
+  await db.transaction(async (tx) => {
+    if (!(await tx.orm.Relation.where(previous).deleteAndCount()))
+      throw new ResourceNotFoundError();
+    await tx.orm.Relation.create(next);
+    if (bidirectional)
+      await tx.orm.Relation.createAll([{ ...next, id1: next.id2, id2: next.id1 }], {
+        onConflict: "skip",
+        conflictOn: ["id1", "id2", "typeId"],
+      });
+  });
 }

@@ -2,6 +2,7 @@ import { handleError, rateLimit, securityHeaders } from "./lib/security";
 import express from "express";
 
 import {
+  updateRelation,
   createBidirectionalRelation,
   createContact,
   createRelation,
@@ -269,6 +270,8 @@ app.post("/contacts", authenticateToken, async (req, res) => {
     const contact = await createContact(res.locals.authUser.id, { ...fields, name, phone });
     return res.status(201).json(contact);
   } catch (error) {
+    if (error instanceof DictionaryError)
+      return res.status(error.statusCode).json({ error: error.message });
     if (error instanceof ContactInputError) return res.status(400).json({ error: error.message });
     if (error instanceof ResourceNotFoundError)
       return res.status(404).json({ error: error.message });
@@ -290,6 +293,8 @@ app.put("/contacts/:id", authenticateToken, async (req, res) => {
     if (!contact) return res.status(404).json({ error: "Контакт не найден" });
     return res.status(200).json(contact);
   } catch (error) {
+    if (error instanceof DictionaryError)
+      return res.status(error.statusCode).json({ error: error.message });
     if (error instanceof ContactInputError) return res.status(400).json({ error: error.message });
     if (error instanceof ResourceNotFoundError)
       return res.status(404).json({ error: error.message });
@@ -353,7 +358,10 @@ const SQLITE_CONSTRAINT_FOREIGNKEY = 787;
 const SQLITE_CONSTRAINT_PRIMARYKEY = 1555;
 
 // Создание связи.
-app.post("/relations", authenticateToken, async (req, res) => {
+app.post("/relations", authenticateToken, saveRelation);
+app.put("/relations/:id1/:id2/:typeId", authenticateToken, saveRelation);
+
+async function saveRelation(req: import("express").Request, res: import("express").Response) {
   const userId = res.locals.authUser.id;
 
   const { id1, id2, typeId, bidirectional = false } = req.body ?? {};
@@ -383,6 +391,17 @@ app.post("/relations", authenticateToken, async (req, res) => {
   try {
     const data = { id1, id2, typeId };
 
+    if (req.method === "PUT") {
+      const previous = {
+        id1: Number(req.params.id1),
+        id2: Number(req.params.id2),
+        typeId: Number(req.params.typeId),
+      };
+      if (!Object.values(previous).every(Number.isSafeInteger))
+        return res.status(400).json({ error: "Некорректная связь" });
+      await updateRelation(userId, previous, data, bidirectional);
+      return res.sendStatus(204);
+    }
     if (bidirectional) {
       const relations = await createBidirectionalRelation(userId, data);
 
@@ -427,7 +446,7 @@ app.post("/relations", authenticateToken, async (req, res) => {
       error: "Ошибка при создании связи",
     });
   }
-});
+}
 
 // ==================== DICTIONARY ROUTES ====================
 
@@ -451,11 +470,13 @@ type DictionaryCreateData = {
   name: string;
   userId: number;
   color?: string;
+  isUnique?: number;
 };
 
 type DictionaryUpdateData = {
   name: string;
   color?: string;
+  isUnique?: number;
 };
 
 type DictionaryFunctions = {
@@ -506,6 +527,12 @@ function registerDictionaryRoutes(
       }
       const name = req.body?.name;
       const color = req.body?.color;
+      const isUnique = req.body?.isUnique;
+      if (
+        isUnique !== undefined &&
+        (path !== "/contact-method-types" || typeof isUnique !== "boolean")
+      )
+        return res.status(400).json({ error: "Некорректный параметр уникальности" });
 
       if (typeof name !== "string" || name.trim().length === 0 || name.length > 120) {
         return res.status(400).json({
@@ -522,6 +549,7 @@ function registerDictionaryRoutes(
       const data: DictionaryCreateData = {
         name: name.trim(),
         userId,
+        ...(isUnique === undefined ? {} : { isUnique: Number(isUnique) }),
         ...(options.supportsColor && color !== undefined ? { color: color.toLowerCase() } : {}),
       };
 
@@ -552,6 +580,12 @@ function registerDictionaryRoutes(
       }
       const name = req.body?.name;
       const color = req.body?.color;
+      const isUnique = req.body?.isUnique;
+      if (
+        isUnique !== undefined &&
+        (path !== "/contact-method-types" || typeof isUnique !== "boolean")
+      )
+        return res.status(400).json({ error: "Некорректный параметр уникальности" });
 
       if (!Number.isSafeInteger(id) || id <= 0) {
         return res.status(400).json({
@@ -573,6 +607,7 @@ function registerDictionaryRoutes(
 
       const data: DictionaryUpdateData = {
         name: name.trim(),
+        ...(isUnique === undefined ? {} : { isUnique: Number(isUnique) }),
         ...(options.supportsColor && color !== undefined ? { color: color.toLowerCase() } : {}),
       };
 

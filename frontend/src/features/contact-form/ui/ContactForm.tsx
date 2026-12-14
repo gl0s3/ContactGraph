@@ -14,14 +14,17 @@ import {
 } from "@mantine/core";
 import { CategoryManager } from "@/features/category-management";
 import { TypeManager } from "@/features/type-management/TypeManager";
-import { useTypes } from "@/features/type-management/useTypes";
+import type { useTypes } from "@/features/type-management/useTypes";
 import { isEmail, useForm } from "@mantine/form";
 import { PhoneField } from "./PhoneField";
 import { createCategory, randomCategoryColor, type CategoryType } from "@/entities/category";
-import { methodLabel, type ContactFormValues } from "@/entities/contact";
+import { telegramUsername, methodLabel, type ContactFormValues } from "@/entities/contact";
 import { normalizePhone } from "../model/phone";
 
 interface ContactFormProps {
+  methods: ReturnType<typeof useTypes>;
+  dates: ReturnType<typeof useTypes>;
+  saveError: string;
   initialValues: ContactFormValues;
   categories: CategoryType[];
   categoriesReady: boolean;
@@ -36,6 +39,9 @@ interface ContactFormProps {
 const validateEmail = isEmail("Введите корректный адрес электронной почты");
 
 export function ContactForm({
+  methods,
+  dates,
+  saveError,
   initialValues,
   categories,
   categoriesReady,
@@ -46,8 +52,6 @@ export function ContactForm({
   onSubmit,
   onCancel,
 }: ContactFormProps) {
-  const methods = useTypes("/contact-method-types");
-  const dates = useTypes("/important-date-types");
   const methodNames = new Map(
     methods.items.map((type) => [String(type.id), type.name.toLowerCase()]),
   );
@@ -64,6 +68,8 @@ export function ContactForm({
           const kind = field === "contactMethods" ? methodNames.get(row.typeId) : "date";
           const value = row.value.trim();
           if (!value) errors[`${path}.value`] = "Укажите значение";
+          else if (kind === "telegram" && !telegramUsername(value))
+            errors[`${path}.value`] = "Введите имя Telegram из 5–32 символов, например @username";
           else if (kind === "phone" && !normalizePhone(value))
             errors[`${path}.value`] = "Введите корректный номер телефона";
           else if (kind === "email" && (value.length > 254 || validateEmail(value)))
@@ -214,7 +220,7 @@ export function ContactForm({
                   const kind = isDate ? "date" : methodNames.get(row.typeId);
                   const valueProps = form.getInputProps(`${field}.${i}.value`);
                   return (
-                    <Group align="end" key={i}>
+                    <Group className="detail-row" align="end" key={i}>
                       <Select
                         label={isDate ? "Тип даты" : "Способ связи"}
                         data={types.items.map((t) => ({
@@ -237,7 +243,16 @@ export function ContactForm({
                       ) : (
                         <TextInput
                           label={
-                            isDate ? "Дата" : kind === "email" ? "Электронная почта" : "Значение"
+                            isDate
+                              ? "Дата"
+                              : kind === "telegram"
+                                ? "Telegram"
+                                : kind === "email"
+                                  ? "Электронная почта"
+                                  : "Значение"
+                          }
+                          placeholder={
+                            kind === "telegram" ? "@username или t.me/username" : undefined
                           }
                           type={isDate ? "date" : kind === "email" ? "email" : "text"}
                           {...valueProps}
@@ -262,7 +277,19 @@ export function ContactForm({
                 <Group>
                   <Button
                     variant="light"
-                    onClick={() => form.insertListItem(field, { typeId: "", value: "", notes: "" })}
+                    disabled={!isDate && !methods.items.length}
+                    onClick={() =>
+                      form.insertListItem(field, {
+                        typeId: isDate
+                          ? ""
+                          : String(
+                              methods.items.find((t) => t.name.toLowerCase() === "telegram")?.id ??
+                                "",
+                            ),
+                        value: "",
+                        notes: "",
+                      })
+                    }
                   >
                     {isDate ? "Добавить дату" : "Добавить способ связи"}
                   </Button>
@@ -270,6 +297,11 @@ export function ContactForm({
               </Stack>
             );
           })}
+          {saveError && (
+            <Alert color="red" role="alert" mt="md">
+              {saveError}
+            </Alert>
+          )}
           <Group mt="md">
             <Button type="submit" disabled={saving || form.submitting}>
               {saving || form.submitting ? "Сохранение..." : isEditing ? "Сохранить" : "Добавить"}

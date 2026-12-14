@@ -121,3 +121,89 @@ test("authentication throttling returns retry delay", async () => {
   for (const ip of ["a", "b", "a"]) limit({ ip }, res, () => {});
   assert.equal(count, 1);
 });
+
+test("Telegram validation, normalized uniqueness and toggling", async () => {
+  const auth = await register("telegram");
+  const { id: typeId, isUnique } = (await request("/contact-method-types", 200, auth)).data.find(
+    (t) => t.name === "Telegram",
+  );
+  assert.equal(isUnique, 1);
+  const contact = (value) => ({ name: "Test", contactMethods: [{ typeId, value }] });
+  await request("/contacts", 400, auth, contact("@bad!"));
+  const { data: first } = await request("/contacts", 201, auth, contact("https://t.me/Example"));
+  assert.equal(first.contactMethods[0].value, "@Example");
+  await request("/contacts/" + first.id, 200, auth, contact("example"), "PUT");
+  await request(
+    "/contacts/" + first.id,
+    200,
+    auth,
+    {
+      contactMethods: [
+        { typeId, value: "example" },
+        { typeId, value: "@Example" },
+        { typeId, value: "second_name" },
+      ],
+    },
+    "PUT",
+  );
+  await request("/contacts", 409, auth, contact("@EXAMPLE"));
+  const path = "/contact-method-types/" + typeId;
+  await request(path, 200, auth, { name: "Telegram", isUnique: false }, "PUT");
+  await request("/contacts", 201, auth, contact("@EXAMPLE"));
+  await request(path, 409, auth, { name: "Telegram", isUnique: true }, "PUT");
+});
+
+test("relation edits are scoped and atomic", async () => {
+  const auth = await register("edges");
+  const id1 = (await request("/contacts", 201, auth, { name: "One" })).data.id;
+  const id2 = (await request("/contacts", 201, auth, { name: "Two" })).data.id;
+  const typeId = (await request("/relation-types", 200, auth)).data[0].id;
+  const edge = { id1, id2, typeId };
+  const reverse = { id1: id2, id2: id1, typeId };
+  await request("/relations", 201, auth, edge);
+  const path = `/relations/${id1}/${id2}/${typeId}`;
+  await request(path, 404, await register("otheredges"), reverse, "PUT");
+  await request(path, 204, auth, reverse, "PUT");
+  await request("/relations", 201, auth, edge);
+  await request(path, 409, auth, reverse, "PUT");
+  assert.equal((await request("/relations", 200, auth)).data.length, 2);
+});
+
+test("full contact form saves and standard methods are unique per address book", async () => {
+  const auth = await register("addressbook");
+  const methods = (await request("/contact-method-types", 200, auth)).data;
+  const entries = Object.fromEntries(methods.map((m) => [m.name, m]));
+  for (const name of ["Phone", "Email", "Telegram"]) assert.equal(entries[name].isUnique, 1);
+  const category = (await request("/category-types", 200, auth)).data[0];
+  const date = (await request("/important-date-types", 200, auth)).data[0];
+  const payload = {
+    name: "Мария",
+    lastName: "",
+    secondName: "",
+    address: "",
+    notes: "",
+    categoryIds: [category.id],
+    importantDates: [{ typeId: date.id, value: "2000-01-02", notes: "" }],
+    contactMethods: [
+      { typeId: entries.Phone.id, value: "+14155552671" },
+      { typeId: entries.Email.id, value: "contact@example.org" },
+      { typeId: entries.Telegram.id, value: "t.me/contact_example" },
+    ],
+  };
+  await request("/contacts", 201, auth, payload);
+  await request("/contacts", 409, auth, { name: "Other", phone: "+14155552671" });
+  await request("/contacts", 409, auth, { name: "Other", email: "Contact@example.org" });
+  const list = (await request("/contacts", 200, auth)).data;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].contactMethods.length, 3);
+  assert.equal(list[0].importantDate.length, 1);
+  assert.equal(list[0].categories.length, 1);
+  await request(
+    "/contact-method-types/" + entries.Phone.id,
+    200,
+    auth,
+    { name: "Phone", isUnique: false },
+    "PUT",
+  );
+  await request("/contacts", 201, auth, { name: "Other", phone: "+14155552671" });
+});

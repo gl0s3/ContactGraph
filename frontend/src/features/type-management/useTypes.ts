@@ -5,6 +5,7 @@ import { api } from "@/shared/api";
 export interface NamedType {
   id: number;
   name: string;
+  isUnique?: number;
   isDefault?: number;
 }
 export type Path = "/contact-method-types" | "/important-date-types" | "/relation-types";

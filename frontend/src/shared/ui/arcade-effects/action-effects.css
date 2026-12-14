@@ -10,3 +10,5 @@
 @keyframes cg-action-caption { 0% { transform:translate(-50%,10px) scale(.5); opacity:0; } 18% { transform:translate(-50%,-20px) scale(1.1); opacity:1; } 65% { opacity:1; } 100% { transform:translate(-50%,-72px) scale(.9); opacity:0; } }
 @keyframes cg-action-pop { 0% { transform:scale(.2); opacity:0; } 20% { transform:scale(1.1); opacity:1; } 100% { transform:scale(1.6); opacity:0; } }
 @media (prefers-reduced-motion: reduce) { .cg-action { display:none !important; } }
+
+.cg-action-input { transform: scale(.24); }

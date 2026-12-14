@@ -1,13 +1,25 @@
+import { MagnifyingGlassIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { Button, Paper, Select, Table, Text, TextInput, Title } from "@mantine/core";
+import {
+  Group,
+  Badge,
+  Button,
+  Paper,
+  Select,
+  SimpleGrid,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
 import type { Contact } from "@/entities/contact";
-import { ContactRow } from "./ContactRow";
+import { ContactCard } from "./ContactCard";
 
 interface ContactListProps {
   contacts: Contact[];
   loading: boolean;
   error: string;
   onRefresh: () => void;
+  onView: (contact: Contact) => void;
   onEdit: (contact: Contact) => void;
   onDelete: (id: number) => void;
 }
@@ -17,6 +29,7 @@ export function ContactList({
   loading,
   error,
   onRefresh,
+  onView,
   onEdit,
   onDelete,
 }: ContactListProps) {
@@ -48,9 +61,14 @@ export function ContactList({
 
   return (
     <Paper withBorder shadow="xs" radius="md" p="lg">
-      <Title order={2} size="h4" mb="md">
-        Контакты ({contacts.length})
-      </Title>
+      <Group mb="md" gap="xs">
+        <Title order={2} size="h4">
+          Контакты
+        </Title>
+        <Badge variant="light">
+          {visibleContacts.length} / {contacts.length}
+        </Badge>
+      </Group>
 
       {error && (
         <Text c="red" role="alert" mb="md">
@@ -58,56 +76,52 @@ export function ContactList({
         </Text>
       )}
 
-      <TextInput
-        label="Поиск контактов"
-        placeholder="Имя, адрес или способ связи"
-        value={search}
-        onChange={(event) => setSearch(event.currentTarget.value)}
-        mb="sm"
-      />
-      <Select
-        label="Категория"
-        placeholder="Все категории"
-        clearable
-        data={[...options].map(([value, label]) => ({ value, label }))}
-        value={options.has(category ?? "") ? category : null}
-        onChange={setCategory}
-        mb="sm"
-      />
-      <Button variant="default" onClick={onRefresh} disabled={loading} mb="md">
-        Обновить список
-      </Button>
+      <Group align="end" mb="md">
+        <TextInput
+          flex="2 1 16rem"
+          miw={0}
+          leftSection={<MagnifyingGlassIcon />}
+          label="Поиск контактов"
+          placeholder="Имя, адрес или способ связи"
+          value={search}
+          onChange={(event) => setSearch(event.currentTarget.value)}
+        />
+        <Select
+          flex="1 1 12rem"
+          miw={0}
+          label="Категория"
+          placeholder="Все категории"
+          clearable
+          data={[...options].map(([value, label]) => ({ value, label }))}
+          value={options.has(category ?? "") ? category : null}
+          onChange={setCategory}
+        />
+        <Button
+          variant="default"
+          leftSection={<ArrowsClockwiseIcon />}
+          onClick={onRefresh}
+          loading={loading}
+        >
+          Обновить список
+        </Button>
+      </Group>
 
-      {loading ? (
+      {loading && !contacts.length ? (
         <Text c="dimmed">Загрузка контактов...</Text>
       ) : visibleContacts.length === 0 ? (
         <Text c="dimmed">{query || category ? "Контакты не найдены." : "Контактов пока нет."}</Text>
       ) : (
-        <Table.ScrollContainer minWidth={500}>
-          <Table striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>ID</Table.Th>
-                <Table.Th>Имя</Table.Th>
-                <Table.Th>Способы связи</Table.Th>
-                <Table.Th>Категории</Table.Th>
-                <Table.Th>Важные даты</Table.Th>
-                <Table.Th>Заметки</Table.Th>
-                <Table.Th>Действия</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {visibleContacts.map((contact) => (
-                <ContactRow
-                  key={contact.id}
-                  contact={contact}
-                  onEdit={onEdit}
-                  onDelete={onDelete}
-                />
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 3, xl: 4 }}>
+          {visibleContacts.map((contact) => (
+            <ContactCard
+              key={contact.id}
+              contact={contact}
+              onView={onView}
+              onEdit={onEdit}
+              onDelete={onDelete}
+            />
+          ))}
+        </SimpleGrid>
       )}
     </Paper>
   );

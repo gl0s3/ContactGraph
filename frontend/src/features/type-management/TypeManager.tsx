@@ -1,6 +1,7 @@
+import { DeleteButton } from "@/shared/ui/DeleteButton";
 import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { useState } from "react";
-import { Alert, Button, Group, Modal, Stack, Text, TextInput } from "@mantine/core";
+import { Alert, Switch, Button, Group, Modal, Stack, Text, TextInput } from "@mantine/core";
 import { methodLabel } from "@/entities/contact";
 import { api } from "@/shared/api";
 
@@ -18,6 +19,8 @@ export function TypeManager({
   onCreate?: (id: number) => void;
   onRemove?: (id: number) => void;
 }) {
+  const isMethod = path === "/contact-method-types";
+  const [unique, setUnique] = useState(false);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
@@ -26,8 +29,25 @@ export function TypeManager({
     return path === "/contact-method-types" ? methodLabel(item.name) : item.name;
   }
 
+  async function toggle(item: NamedType) {
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await api.put<NamedType>(path + "/" + item.id, {
+        name: item.name,
+        isUnique: !item.isUnique,
+      });
+      playActionEffect("success");
+      types.setItems((current) => current.map((t) => (t.id === item.id ? data : t)));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Не удалось изменить тип");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function change(item?: NamedType) {
-    if (busy || (item && !window.confirm(`Удалить тип «${label(item)}»?`))) return;
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -41,7 +61,10 @@ export function TypeManager({
           setError("Тип с таким названием уже существует");
           return;
         }
-        const { data } = await api.post<NamedType>(path, { name: name.trim() });
+        const { data } = await api.post<NamedType>(path, {
+          name: name.trim(),
+          ...(isMethod ? { isUnique: unique } : {}),
+        });
         types.setItems((current) => [...current, data]);
         setName("");
         playActionEffect("success");
@@ -62,6 +85,7 @@ export function TypeManager({
         onClick={() => {
           setError("");
           setName("");
+          setUnique(false);
           setOpen(true);
         }}
       >
@@ -81,23 +105,34 @@ export function TypeManager({
               {error || types.error}
             </Alert>
           )}
+          {isMethod && (
+            <Text size="sm" c="dimmed">
+              У разных людей не может быть одинакового значения уникального типа.
+            </Text>
+          )}
           {types.items.map((item) => (
             <Group key={item.id} justify="space-between">
-              <span>{label(item)}</span>
+              <Text size="sm">{label(item)}</Text>
+              {isMethod && (
+                <Switch
+                  label="Уникальный"
+                  aria-label={`Уникальный тип ${label(item)}`}
+                  checked={!!item.isUnique}
+                  disabled={busy}
+                  onChange={() => void toggle(item)}
+                />
+              )}
               {item.isDefault ? (
                 <Text size="xs" c="dimmed">
                   Стандартный тип
                 </Text>
               ) : (
-                <Button
+                <DeleteButton
                   size="compact-xs"
-                  color="red"
-                  variant="subtle"
                   disabled={busy}
-                  onClick={() => void change(item)}
-                >
-                  Удалить
-                </Button>
+                  question={`Удалить тип «${label(item)}»?`}
+                  onConfirm={() => void change(item)}
+                />
               )}
             </Group>
           ))}
@@ -106,6 +141,13 @@ export function TypeManager({
             value={name}
             onChange={(e) => setName(e.currentTarget.value)}
           />
+          {isMethod && (
+            <Switch
+              label="Уникальный новый тип"
+              checked={unique}
+              onChange={(e) => setUnique(e.currentTarget.checked)}
+            />
+          )}
           <Button disabled={busy || !name.trim()} onClick={() => void change()}>
             Создать тип
           </Button>

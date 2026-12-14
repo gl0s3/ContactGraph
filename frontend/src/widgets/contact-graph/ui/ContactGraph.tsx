@@ -2,6 +2,7 @@ import { buildGraph } from "../model/buildGraph";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ForceGraph2D from "react-force-graph-2d";
 import {
+  Box,
   Alert,
   Button,
   Paper,
@@ -14,6 +15,7 @@ import type { Contact } from "@/entities/contact";
 import { fetchRelations, type Relation } from "@/entities/relation";
 
 interface Props {
+  onView: (contact: Contact) => void;
   contacts: Contact[];
   selfId: number;
   relationsVersion: number;
@@ -25,7 +27,7 @@ function tooltip(text: string) {
   return element.innerHTML;
 }
 
-export function ContactGraph({ contacts, selfId, relationsVersion }: Props) {
+export function ContactGraph({ contacts, selfId, relationsVersion, onView }: Props) {
   const [relations, setRelations] = useState<Relation[]>([]);
   const [showCategories, setShowCategories] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -80,7 +82,7 @@ export function ContactGraph({ contacts, selfId, relationsVersion }: Props) {
   );
 
   return (
-    <Paper withBorder p="lg" radius="md" mt="lg">
+    <Paper withBorder p="lg" radius="md" my="lg">
       <Title order={2} size="h4" mb="md">
         Граф связей
       </Title>
@@ -97,9 +99,13 @@ export function ContactGraph({ contacts, selfId, relationsVersion }: Props) {
           </Button>
         </Alert>
       )}
-      <div ref={containerRef}>
+      <Box data-cg-graph="" ref={containerRef} style={{ overflow: "hidden" }}>
         <ForceGraph2D
           graphData={graphData}
+          onNodeClick={(node) => {
+            const person = contacts.find((c) => c.id === node.id);
+            if (person) onView(person);
+          }}
           width={width}
           height={440}
           nodeLabel={(node) => tooltip(node.detail ?? node.label)}
@@ -138,7 +144,7 @@ export function ContactGraph({ contacts, selfId, relationsVersion }: Props) {
             ctx.fillText(node.label, x, y + radius + 2 / scale);
           }}
         />
-      </div>
+      </Box>
     </Paper>
   );
 }

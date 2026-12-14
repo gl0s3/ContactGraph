@@ -19,7 +19,7 @@ import type {
 } from '@prisma/orm-sqlite/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'d9e875ae3982fe23a25607abf25f1a41f8c83de3e8d0ee172c1a8300f610a3bb'>;
+  StorageHashBase<'a1b154c0f418b0a82c6978df85883be0844f42ab640868a1944b1229f334512b'>;
 export type ExecutionHash =
   ExecutionHashBase<'55ffdecf72e4c815f9d8d391a007a18a9c9a43cfe7d9be12cc8721bb300ffd5c'>;
 export type ProfileHash =
@@ -265,6 +265,7 @@ export namespace Models {
   export type ContactMethodType = {
     id: FieldOutputTypes['__unbound__']['ContactMethodType']['id'];
     isDefault: FieldOutputTypes['__unbound__']['ContactMethodType']['isDefault'];
+    isUnique: FieldOutputTypes['__unbound__']['ContactMethodType']['isUnique'];
     name: FieldOutputTypes['__unbound__']['ContactMethodType']['name'];
     userId: FieldOutputTypes['__unbound__']['ContactMethodType']['userId'];
     contactMethod: ContactMethod[];
@@ -519,6 +520,16 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly is_unique: {
+                  readonly dataType: 'sqlite/integer';
+                  readonly codecId: 'sqlite/integer@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'sqlite/integer@1', '0'>;
+                  };
+                  readonly many: false;
+                };
                 readonly name: {
                   readonly dataType: 'sqlite/text';
                   readonly codecId: 'sqlite/text@1';
@@ -601,6 +612,12 @@ type ContractBase = Omit<
                   readonly name: 'contact_methods_type_id_idx_907568e1';
                   readonly prefix: 'contact_methods_type_id_idx';
                   readonly columns: readonly ['type_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'contact_methods_type_id_value_contact_id_idx_e194e74e';
+                  readonly prefix: 'contact_methods_type_id_value_contact_id_idx';
+                  readonly columns: readonly ['type_id', 'value', 'contact_id'];
                   readonly unique: false;
                 },
               ];
@@ -1422,6 +1439,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
               };
+              readonly isUnique: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/integer@1' };
+              };
               readonly name: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
@@ -1462,6 +1483,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly isDefault: { readonly column: 'is_default' };
+                readonly isUnique: { readonly column: 'is_unique' };
                 readonly name: { readonly column: 'name' };
                 readonly userId: { readonly column: 'user_id' };
               };

@@ -42,8 +42,9 @@ export async function fetchContacts(): Promise<Contact[]> {
   return data.map(readContact);
 }
 
-export async function createContact(values: ContactFormValues): Promise<void> {
-  await api.post("/contacts", toPayload(values));
+export async function createContact(values: ContactFormValues): Promise<Contact> {
+  const { data } = await api.post<ContactResponse>("/contacts", toPayload(values));
+  return readContact(data);
 }
 
 export async function updateContact(id: number, values: ContactFormValues): Promise<void> {

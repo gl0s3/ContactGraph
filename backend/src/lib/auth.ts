@@ -6,7 +6,7 @@ import { SignJWT, jwtVerify } from "jose";
 
 import { db } from "../../prisma/db";
 import { hashPassword, verifyPassword } from "./password";
-import { EMAIL_TYPE, PHONE_TYPE } from "./types";
+import { EMAIL_TYPE, PHONE_TYPE, TELEGRAM_TYPE } from "./types";
 
 // ==================== CONFIGURATION ====================
 
@@ -152,7 +152,12 @@ export async function registerUser(body: unknown) {
     const userId = created.id;
     const isDefault = 1;
     await tx.orm.ContactMethodType.createAll(
-      [PHONE_TYPE, EMAIL_TYPE].map((name) => ({ name, userId, isDefault })),
+      [PHONE_TYPE, EMAIL_TYPE, TELEGRAM_TYPE].map((name) => ({
+        name,
+        userId,
+        isDefault,
+        isUnique: 1,
+      })),
     );
     await tx.orm.CategoryType.createAll([
       { name: "Семья", color: "#e64980", userId, isDefault },
