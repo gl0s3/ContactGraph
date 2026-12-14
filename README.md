@@ -1,40 +1,57 @@
 # ContactGraph
 
-Веб-приложение для управления контактами и визуализации связей между людьми в виде интерактивного графа.
+ContactGraph — веб-приложение для управления контактами и визуализации связей между людьми в виде интерактивного графа.
 
-Командный проект.
+Командный учебный проект студентов ИТМО.
+
+**[Открыть приложение](https://contact-graph.duckdns.org)**
 
 ## Функциональность
 
-- Регистрация, вход, выход и удаление собственного аккаунта.
-- Добавление, редактирование, удаление и поиск контактов по имени, фамилии, телефону и почте.
-- Управление категориями и назначение нескольких категорий контакту.
-- Управление связями и просмотр интерактивного графа.
-- Хранение данных в SQLite и доступ к ним через REST API.
+- Регистрация, авторизация и управление аккаунтом.
+- Создание, редактирование, удаление и поиск контактов.
+- Управление категориями контактов.
+- Добавление нескольких способов связи и важных дат.
+- Поддержка Telegram с переходом в профиль пользователя.
+- Валидация и проверка уникальности контактных данных.
+- Создание, редактирование и удаление отношений между контактами.
+- Интерактивный граф с отображением категорий и связей.
+- Адаптивный интерфейс.
+- Светлая и тёмная темы.
+- Защищённая авторизация и изоляция данных пользователей.
 
 ## Технологический стек
 
-| Frontend   | Backend    | Инструменты  |
-| ---------- | ---------- | ------------ |
-| React      | Express    | Git / GitHub |
-| TypeScript | TypeScript | Jira         |
-| Vite       | Prisma     | ESLint       |
-| CSS        | SQLite     | Prettier     |
+| Frontend | Backend | Инструменты |
+|---|---|---|
+| React | Node.js | Git / GitHub |
+| TypeScript | TypeScript | Jira |
+| Vite | Express | Docker |
+| Mantine | Prisma | Docker Compose |
+| Axios | SQLite | Caddy |
+| React Force Graph | JWT | ESLint |
+| Phosphor Icons | REST API | Prettier |
 
 ## Структура проекта
 
 ```text
 ContactGraph/
-├── frontend/           # Клиентская часть
+├── frontend/                  # Клиентская часть
+│   ├── public/
 │   └── src/
-├── backend/            # Серверная часть
+│       ├── app/
+│       ├── pages/
+│       ├── widgets/
+│       ├── features/
+│       ├── entities/
+│       └── shared/
+├── backend/                   # Серверная часть
 │   ├── src/
 │   ├── prisma/
-│   └── migrations/
-├── .vscode/            # Настройки редактора
-├── .prettierrc         # Конфигурация Prettier
-├── .prettierignore
-├── .gitignore
+│   ├── migrations/
+│   └── test/
+├── compose.yaml               # Docker для разработки
+├── compose.production.yaml    # Docker для production
 ├── package.json
 └── README.md
 ```
@@ -344,69 +361,118 @@ docker compose logs frontend
 
 ## Установка и запуск без Docker
 
-Для работы необходимы Node.js 22.18+, 24.11+ или 26+, npm и Git.
+## Установка и запуск
 
-### 1. Клонирование репозитория
+### Клонирование репозитория
 
 ```bash
 git clone https://github.com/gl0s3/ContactGraph.git
 cd ContactGraph
 ```
 
-### 2. Установка зависимостей
+### Настройка окружения
+
+Создайте файл конфигурации:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Сгенерируйте секрет для JWT:
+
+```bash
+openssl rand -hex 32
+```
+
+Добавьте полученное значение в `backend/.env`:
+
+```dotenv
+JWT_SECRET=your_generated_secret
+```
+
+### Запуск через Docker
+
+Необходимы Docker и Docker Compose.
+
+```bash
+docker compose up --build
+```
+
+После запуска приложение доступно по адресу:
+
+- Frontend: http://localhost:5173
+- Backend: http://localhost:3000
+
+Остановка контейнеров:
+
+```bash
+docker compose down
+```
+
+База данных хранится в отдельном Docker volume и сохраняется после остановки контейнеров.
+
+### Запуск без Docker
+
+Необходимы Node.js 24.11+ и npm.
+
+Установите зависимости:
 
 ```bash
 npm ci
 npm run setup
 ```
 
-### 3. Настройка окружения
-
-Скопируйте `backend/.env.example` в `backend/.env`.
-
-```bash
-cp backend/.env.example backend/.env
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-```
-
-Запишите сгенерированное значение в `JWT_SECRET`. Секрет должен занимать минимум 32 байта. Express использует порт 3000 по умолчанию. Если задать `PORT` в `backend/.env`, Vite направит запросы `/api/*` на этот порт и уберёт префикс `/api`. При публикации нужно настроить такое же проксирование на сервере.
-
-### 4. Инициализация базы данных
+Примените миграции:
 
 ```bash
 npm run db:migrate
 ```
 
-База по умолчанию находится в `backend/contacts.db`. Перед миграцией существующей базы сделайте резервную копию. Миграции переносят старые назначения категорий в таблицу `categories`. Импортированные записи остаются у служебного владельца без доступа через публичную форму входа. Для проверки на отдельной базе задайте `CONTACTGRAPH_DB_PATH` в `backend/.env`.
-
-### 5. Запуск приложения
+Запустите приложение:
 
 ```bash
 npm run dev
 ```
 
-После запуска:
+## Production
 
-- Frontend: [http://localhost:5173](http://localhost:5173)
-- Backend: [http://localhost:3000](http://localhost:3000)
+Для production используется Docker Compose и Caddy. Caddy обслуживает статическую сборку frontend, проксирует запросы к backend и обеспечивает HTTPS.
 
-Для остановки приложения используйте Ctrl+C.
+Запуск:
+
+```bash
+DOMAIN=contact-graph.duckdns.org \
+docker compose -f compose.production.yaml up -d --build
+```
+
+Просмотр логов:
+
+```bash
+docker compose -f compose.production.yaml logs -f
+```
+
+Остановка:
+
+```bash
+docker compose -f compose.production.yaml down
+```
 
 ## Команды разработки
 
 Все команды выполняются из корневой директории проекта.
 
-| Команда                | Назначение                                |
-| ---------------------- | ----------------------------------------- |
-| `npm run setup`        | Установка зависимостей frontend и backend |
-| `npm run dev`          | Одновременный запуск frontend и backend   |
-| `npm run dev:front`    | Запуск frontend                           |
-| `npm run dev:back`     | Запуск backend                            |
-| `npm run db:migrate`   | Применение миграций базы данных           |
-| `npm run build`        | Сборка frontend                           |
-| `npm run lint`         | Проверка кода ESLint                      |
-| `npm run format`       | Форматирование кода                       |
-| `npm run format:check` | Проверка форматирования                   |
+| Команда | Назначение |
+|---|---|
+| `npm run setup` | Установка зависимостей |
+| `npm run dev` | Запуск frontend и backend |
+| `npm run dev:front` | Запуск frontend |
+| `npm run dev:back` | Запуск backend |
+| `npm run db:migrate` | Применение миграций |
+| `npm run build` | Сборка frontend |
+| `npm run lint` | Проверка ESLint |
+| `npm run format` | Форматирование кода |
+| `npm run format:check` | Проверка форматирования |
+| `npm --prefix backend test` | Запуск тестов API |
 
 ## REST API
 
@@ -424,7 +490,7 @@ npm run dev
 | GET, POST   | `/category-types`     | Список и создание категорий           |
 | PUT, DELETE | `/category-types/:id` | Редактирование и удаление категории   |
 
-При создании контакта обязательны `name` и `phone` в формате E.164. Передайте `categoryIds` для назначения категорий и пустой массив для снятия всех назначений. Пустое значение `email` при редактировании удаляет почту.
+## Разработка
 
 При входе и регистрации фронтенд передаёт `X-Session-Mode: cookie`. Сервер выдаёт JWT на час в cookie с атрибутами `HttpOnly`, `SameSite=Strict`, `Path=/api` и в production также `Secure`. Вкладка хранит в `sessionStorage` только идентификатор сессии и время окончания. Для доступа нужны и cookie, и заголовок `X-Session-Id`. Успешный `POST /auth/logout` отзывает сессию. При потере связи выход очищает данные вкладки, а серверная сессия может действовать до истечения срока.
 
@@ -444,6 +510,6 @@ DOMAIN=contacts.example.org docker compose -f compose.production.yaml up -d --bu
 
 Caddy обслуживает статическую сборку и проксирует `/api` в Express. Только Caddy публикует порты. В этой конфигурации Express доверяет одному прокси (`TRUST_PROXY=1`). Включайте эту настройку только за изолированным прокси. Production использует отдельный том с базой данных. Перед обновлением сделайте резервную копию существующего тома, поскольку при старте автоматически применяются миграции.
 
-## Стиль кода
+Изменения разрабатываются в отдельных ветках и добавляются в основную ветку через Pull Request.
 
-В проекте используются ESLint и Prettier.
+Для поддержания единого стиля кода используются ESLint и Prettier.
