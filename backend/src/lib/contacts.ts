@@ -121,7 +121,6 @@ async function saveDetails(
       if (type === "telegram") {
         const username = telegramUsername(method.value);
         if (!username) throw new ContactInputError("Введите корректное имя пользователя Telegram");
-        method.value = "@" + username;
       }
       if (type === PHONE_TYPE.toLowerCase() && !isValidPhone(method.value))
         throw new ContactInputError("Введите телефон в международном формате");

@@ -1,8 +1,7 @@
 import { useState, type ClipboardEvent, type ReactNode } from "react";
 import { Group, PhoneInput, Text, type PhoneInputCountryData } from "@mantine/core";
-import { CheckIcon } from "@phosphor-icons/react";
 import { getCountryCallingCode, type CountryCode } from "libphonenumber-js/max";
-import { normalizePhone, parsePhone } from "../model/phone";
+import { parsePhone } from "../model/phone";
 const countryNames = new Intl.DisplayNames("ru", { type: "region" });
 
 function getCountryLabel(country: PhoneInputCountryData) {
@@ -26,16 +25,21 @@ function resolveCountry(value: string) {
 export function PhoneField({
   value,
   onChange,
+  onBlur,
+  success,
   error,
 }: {
   value: string;
   onChange: (value: string) => void;
+  onBlur: () => void;
+  success?: string;
   error?: ReactNode;
 }) {
-  const defaultCountry = parsePhone(value)?.country ?? "RU";
-  const [country, setCountry] = useState<CountryCode | undefined>(defaultCountry);
+  const [country, setCountry] = useState<CountryCode | undefined>(
+    () => parsePhone(value)?.country ?? "RU",
+  );
   const phone = { number: value, country };
-  const phoneIsValid = normalizePhone(value, country);
+
   function handlePhonePaste(event: ClipboardEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const text = event.clipboardData.getData("text");
@@ -60,7 +64,8 @@ export function PhoneField({
     <PhoneInput
       label="Телефон"
       autoComplete="tel"
-      defaultCountry={defaultCountry.toLowerCase()}
+      defaultCountry="ru"
+      comboboxProps={{ keepMounted: false }}
       placeholder={phone.country && "+" + getCountryCallingCode(phone.country)}
       withCountryAutoDetect
       resolveCountry={resolveCountry}
@@ -87,14 +92,8 @@ export function PhoneField({
       }}
       onPaste={handlePhonePaste}
       error={error}
-      success={
-        phoneIsValid && !error ? (
-          <Group component="span" display="inline-flex" gap={4} role="status">
-            <CheckIcon size={16} aria-hidden="true" />
-            Номер телефона корректен
-          </Group>
-        ) : undefined
-      }
+      onBlur={onBlur}
+      success={success}
     />
   );
 }

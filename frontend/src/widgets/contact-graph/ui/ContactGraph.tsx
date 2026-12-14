@@ -1,6 +1,8 @@
-import { buildGraph } from "../model/buildGraph";
+import { graphPaint } from "./graphPaint";
+import { PlusIcon, MinusIcon, CornersOutIcon } from "@phosphor-icons/react";
+import { buildGraph, type Vertex, type Edge } from "../model/buildGraph";
 import { useEffect, useMemo, useRef, useState } from "react";
-import ForceGraph2D from "react-force-graph-2d";
+import ForceGraph2D, { type ForceGraphMethods, type LinkObject } from "react-force-graph-2d";
 import {
   Box,
   Alert,
@@ -9,7 +11,9 @@ import {
   Switch,
   Title,
   useComputedColorScheme,
-  useMantineTheme,
+  Group,
+  ActionIcon,
+  Tooltip,
 } from "@mantine/core";
 import type { Contact } from "@/entities/contact";
 import { fetchRelations, type Relation } from "@/entities/relation";
@@ -35,8 +39,23 @@ export function ContactGraph({ contacts, selfId, relationsVersion, onView }: Pro
   const [width, setWidth] = useState(600);
   const containerRef = useRef<HTMLDivElement>(null);
   const dark = useComputedColorScheme("light") === "dark";
-  const theme = useMantineTheme();
-  const ink = dark ? theme.colors.gray[2] : theme.colors.gray[9];
+  const graph = useRef<ForceGraphMethods<Vertex, Edge> | undefined>(undefined);
+  const [focus, setFocus] = useState<Vertex["id"] | null>(null);
+  const [hovered, setHovered] = useState<LinkObject<Vertex, Edge> | null>(null);
+  const needsFit = useRef(true);
+  function fit() {
+    const api = graph.current;
+    const bounds = api?.getGraphBbox();
+    if (!api || !bounds) return;
+    const { x, y } = bounds;
+    const scale = Math.min(2.4, (width - 64) / (x[1] - x[0]), 350 / (y[1] - y[0]));
+    api.centerAt((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, 300);
+    api.zoom(Math.max(0.1, scale), 300);
+  }
+  function zoom(factor: number) {
+    const api = graph.current;
+    if (api) api.zoom(Math.max(0.1, Math.min(10, api.zoom() * factor)), 180);
+  }
 
   useEffect(() => {
     let active = true;
@@ -77,20 +96,64 @@ export function ContactGraph({ contacts, selfId, relationsVersion, onView }: Pro
   );
 
   const graphData = useMemo(
-    () => buildGraph(contacts, people, selfId, showCategories, visible, dark),
-    [contacts, people, selfId, showCategories, visible, dark],
+    () => buildGraph(contacts, people, selfId, showCategories, visible),
+    [contacts, people, selfId, showCategories, visible],
+  );
+
+  useEffect(() => {
+    const api = graph.current;
+    api?.d3Force("link")?.distance(86);
+    api?.d3Force("charge")?.strength(-145);
+    needsFit.current = true;
+    api?.d3ReheatSimulation();
+  }, [graphData]);
+
+  const paint = useMemo(
+    () => graphPaint(dark, selfId, graphData.neighbors, focus, hovered),
+    [dark, selfId, graphData, focus, hovered],
   );
 
   return (
     <Paper className="winter-panel" withBorder p="lg" radius="md" my="lg">
-      <Title order={2} size="h4" mb="md">
-        Граф связей
-      </Title>
-      <Switch
-        label="Показать связи с категориями"
-        checked={showCategories}
-        onChange={(event) => setShowCategories(event.currentTarget.checked)}
-      />
+      <Group justify="space-between" mb="md">
+        <Title order={2} size="h4">
+          Граф связей
+        </Title>
+        <Group gap="sm">
+          <Switch
+            label="Показать связи с категориями"
+            checked={showCategories}
+            onChange={(event) => setShowCategories(event.currentTarget.checked)}
+          />
+          <ActionIcon.Group>
+            <Tooltip label="Уменьшить">
+              <ActionIcon
+                variant="default"
+                size="lg"
+                aria-label="Уменьшить"
+                onClick={() => zoom(1 / 1.5)}
+              >
+                <MinusIcon size={18} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Показать весь граф">
+              <ActionIcon variant="default" size="lg" aria-label="Показать весь граф" onClick={fit}>
+                <CornersOutIcon size={18} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Увеличить">
+              <ActionIcon
+                variant="default"
+                size="lg"
+                aria-label="Увеличить"
+                onClick={() => zoom(1.5)}
+              >
+                <PlusIcon size={18} />
+              </ActionIcon>
+            </Tooltip>
+          </ActionIcon.Group>
+        </Group>
+      </Group>
       {error && (
         <Alert color="red" role="alert">
           {error}{" "}
@@ -99,8 +162,31 @@ export function ContactGraph({ contacts, selfId, relationsVersion, onView }: Pro
           </Button>
         </Alert>
       )}
-      <Box data-cg-graph="" ref={containerRef} style={{ overflow: "hidden" }}>
-        <ForceGraph2D
+      <Box
+        data-cg-graph=""
+        ref={containerRef}
+        style={{
+          overflow: "hidden",
+          borderRadius: "var(--mantine-radius-md)",
+          background: dark ? "#17181f" : "#fafaff",
+        }}
+      >
+        <ForceGraph2D<Vertex, Edge>
+          ref={graph}
+          {...paint}
+          minZoom={0.1}
+          maxZoom={10}
+          cooldownTicks={75}
+          warmupTicks={30}
+          onEngineStop={() => {
+            if (needsFit.current) {
+              needsFit.current = false;
+              fit();
+            }
+          }}
+          onNodeHover={(node) => setFocus(node?.id ?? null)}
+          onLinkHover={(link) => setHovered(link)}
+          linkCanvasObjectMode={() => "after"}
           graphData={graphData}
           onNodeClick={(node) => {
             const person = contacts.find((c) => c.id === node.id);
@@ -110,39 +196,10 @@ export function ContactGraph({ contacts, selfId, relationsVersion, onView }: Pro
           height={440}
           nodeLabel={(node) => tooltip(node.detail ?? node.label)}
           linkLabel={(edge) => tooltip(edge.label)}
-          linkColor="color"
           linkCurvature="curve"
           linkLineDash={(l) => (l.category ? [3, 2] : [])}
           linkDirectionalArrowLength={(l) => (l.category ? 0 : 4)}
           linkDirectionalArrowRelPos={0.85}
-          nodeCanvasObject={(node, ctx, scale) => {
-            const { x = 0, y = 0 } = node;
-            const colors = node.colors.length ? node.colors : ["#868e96"];
-            const radius = node.id === selfId ? 7 : 5;
-            if (typeof node.id === "string") {
-              ctx.fillStyle = colors[0];
-              ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-            } else {
-              colors.forEach((color, index) => {
-                ctx.fillStyle = color;
-                ctx.beginPath();
-                ctx.moveTo(x, y);
-                ctx.arc(
-                  x,
-                  y,
-                  radius,
-                  (2 * Math.PI * index) / colors.length,
-                  (2 * Math.PI * (index + 1)) / colors.length,
-                );
-                ctx.fill();
-              });
-            }
-            ctx.font = `${12 / scale}px system-ui`;
-            ctx.textAlign = "center";
-            ctx.textBaseline = "top";
-            ctx.fillStyle = ink;
-            ctx.fillText(node.label, x, y + radius + 2 / scale);
-          }}
         />
       </Box>
     </Paper>
