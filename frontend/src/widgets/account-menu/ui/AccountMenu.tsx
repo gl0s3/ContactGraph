@@ -32,7 +32,7 @@ export function AccountMenu({ user, onSignOut }: AccountMenuProps) {
       <Menu position="bottom-end">
         <Menu.Target>
           <UnstyledButton aria-label={`Аккаунт ${user.name}`}>
-            <Avatar size="sm" color="initials">
+            <Avatar size={52} name={user.name} radius="xl" color="initials">
               {Array.from(user.name)[0]?.toLocaleUpperCase()}
             </Avatar>
           </UnstyledButton>

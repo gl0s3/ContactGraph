@@ -1,23 +1,15 @@
 import { WinterScene } from "./WinterScene";
-import { Affix, Button, Box } from "@mantine/core";
-import { useEffect, useRef, useState } from "react";
+import { useEffectSettings } from "./useEffectSettings";
+import { Box } from "@mantine/core";
+import { useEffect, useRef } from "react";
 import explosionUrl from "./explosion.png";
 import "./arcade-effects.css";
 import { installActionEffects, isEffectDisabled } from "./action-effects";
 
-const preferenceKey = "contactgraph.arcade-effects";
 const maxBursts = 8;
 const lifetime = 720;
 const phrases = ["BOOM!", "POW!", "ZAP!", "BAM!"];
 const colors = ["#ffb000", "#ff6534", "#ffe66d", "#60dafa", "#c8a4ff"];
-
-function readPreference(): boolean {
-  try {
-    return localStorage.getItem(preferenceKey) !== "off";
-  } catch {
-    return true;
-  }
-}
 
 function createBurst(x: number, y: number, combo: number): HTMLDivElement {
   const burst = document.createElement("div");
@@ -60,12 +52,12 @@ function createBurst(x: number, y: number, combo: number): HTMLDivElement {
 }
 
 export function ArcadeEffects() {
-  const [enabled, setEnabled] = useState(readPreference);
+  const { explosions, winter } = useEffectSettings();
   const layerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const layer = layerRef.current;
-    if (!enabled || !layer) return;
+    if (!explosions || !layer) return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const stopActionEffects = installActionEffects(layer, motion);
@@ -126,39 +118,12 @@ export function ArcadeEffects() {
       motion.removeEventListener("change", handleMotionChange);
       clear();
     };
-  }, [enabled]);
-
-  function toggle() {
-    const next = !enabled;
-    setEnabled(next);
-    try {
-      localStorage.setItem(preferenceKey, next ? "on" : "off");
-    } catch {
-      // The switch still works when storage is unavailable.
-    }
-  }
+  }, [explosions]);
 
   return (
     <>
-      {enabled && <WinterScene />}
-      <Box ref={layerRef} className="cg-fx-layer" aria-hidden="true" />
-      <Affix position={{ bottom: 12, right: 12 }} zIndex={90}>
-        <Button
-          size="compact-sm"
-          radius="xl"
-          color={enabled ? "orange" : "gray"}
-          variant={enabled ? "filled" : "default"}
-          type="button"
-          className="cg-fx-toggle"
-          data-cg-fx-ignore=""
-          aria-label="Аркадные спецэффекты"
-          aria-pressed={enabled}
-          title={enabled ? "Выключить спецэффекты" : "Включить спецэффекты"}
-          onClick={toggle}
-        >
-          <span aria-hidden="true">{enabled ? "✦ FX ON" : "✦ FX OFF"}</span>
-        </Button>
-      </Affix>
+      {winter && <WinterScene />}
+      <Box ref={layerRef} data-explosions={explosions} className="cg-fx-layer" aria-hidden="true" />
     </>
   );
 }

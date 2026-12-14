@@ -1,3 +1,4 @@
+export { useEffectSettings } from "./useEffectSettings";
 export { ArcadeEffects } from "./ArcadeEffects";
 
 export function playActionEffect(detail: "success" | "delete" | "error") {

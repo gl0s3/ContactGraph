@@ -76,10 +76,7 @@ export function AuthPage({ onSuccess }: { onSuccess: (result: AuthResult) => voi
 
   return (
     <Container component="main" size={460} py="xl">
-      <Group justify="space-between" mb={40}>
-        <Anchor href="/" fw={600}>
-          ContactGraph
-        </Anchor>
+      <Group justify="center" mb="xl">
         <ThemeSwitcher />
       </Group>
 

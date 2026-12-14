@@ -12,11 +12,6 @@ body:has(.cg-winter) {
   isolation: isolate;
 }
 
-#root:has(.contacts-main) .cg-winter {
-  top: var(--app-shell-header-height, 68px);
-  height: calc(100% - var(--app-shell-header-height, 68px));
-}
-
 #root:has(.cg-winter) .contacts-main {
   background: transparent;
 }
@@ -91,7 +86,7 @@ body:has(.cg-winter) {
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  body:has(.cg-fx-toggle[aria-pressed="true"]) :where(button, [role="button"]):not(:disabled, [aria-disabled="true"], [data-disabled], [data-loading], [data-cg-fx-ignore]):hover {
+  body:has(.cg-fx-layer[data-explosions="true"]) :where(button, [role="button"]):not(:disabled, [aria-disabled="true"], [data-disabled], [data-loading], [data-cg-fx-ignore]):hover {
     filter: brightness(1.09) drop-shadow(0 0 8px #ffab45);
   }
 }

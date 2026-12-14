@@ -1,19 +1,8 @@
-import { CheckIcon, GraphIcon } from "@phosphor-icons/react";
+import { CheckIcon } from "@phosphor-icons/react";
 import { emptyContactFormValues } from "@/entities/contact";
 import { useTypes } from "@/features/type-management/useTypes";
 import { useCallback, useEffect, useState } from "react";
-import {
-  Affix,
-  Notification,
-  Alert,
-  Modal,
-  Button,
-  AppShell,
-  Box,
-  ThemeIcon,
-  Title,
-  Group,
-} from "@mantine/core";
+import { Affix, Notification, Alert, Modal, Button, Box, Group } from "@mantine/core";
 import { fetchCategories, type CategoryType } from "@/entities/category";
 import type { User } from "@/entities/session";
 import { AccountMenu } from "@/widgets/account-menu";
@@ -76,7 +65,7 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
     />
   );
   return (
-    <AppShell header={{ height: 68 }}>
+    <Box component="main" className="contacts-main" mih="100dvh">
       {page.created && (
         <Affix position={{ top: 80, right: 12 }} zIndex={150}>
           <Notification
@@ -104,82 +93,68 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
           </Notification>
         </Affix>
       )}
-      <AppShell.Header>
-        <Group justify="space-between" h="100%" w={pageWidth} mx="auto" wrap="nowrap" gap="xs">
-          <Group gap="xs" wrap="nowrap">
-            <ThemeIcon size="lg" visibleFrom="xs">
-              <GraphIcon size={22} weight="bold" />
-            </ThemeIcon>
-            <Title order={1} size="h3">
-              ContactGraph
-            </Title>
-          </Group>
-          <Group gap="sm" wrap="nowrap">
-            <ThemeSwitcher />
-            <AccountMenu user={user} onSignOut={onSignOut} />
-          </Group>
+      <Box className="contacts-content" w={pageWidth} mx="auto">
+        <Group justify="flex-end" wrap="nowrap" gap="md" mb="lg">
+          <ThemeSwitcher />
+          <AccountMenu user={user} onSignOut={onSignOut} />
         </Group>
-      </AppShell.Header>
-      <AppShell.Main className="contacts-main">
-        <Box className="contacts-content" w={pageWidth} mx="auto">
-          {categoryStatus === "error" && (
-            <Alert color="red" role="alert" mb="md">
-              Не удалось загрузить категории.{" "}
-              <Button variant="subtle" onClick={() => void loadCategories()}>
-                Повторить
-              </Button>
-            </Alert>
-          )}
-          {renderForm(false)}
-          {page.editingId !== null && (
-            <Modal
-              opened
-              title="Карточка контакта"
-              size="xl"
-              onClose={() => {
-                if (!page.saving) page.cancelEditing();
-              }}
-            >
-              {renderForm(true)}
-            </Modal>
-          )}
-          <Modal opened={!!selected} title="Карточка контакта" onClose={() => setSelectedId(null)}>
-            {selected && (
-              <ContactCard
-                contact={selected}
-                onEdit={(contact) => {
-                  setSelectedId(null);
-                  page.startEditing(contact);
-                }}
-                onDelete={(id) => void page.removeContact(id)}
-              />
-            )}
+        {categoryStatus === "error" && (
+          <Alert color="red" role="alert" mb="md">
+            Не удалось загрузить категории.{" "}
+            <Button variant="subtle" onClick={() => void loadCategories()}>
+              Повторить
+            </Button>
+          </Alert>
+        )}
+        {renderForm(false)}
+        {page.editingId !== null && (
+          <Modal
+            opened
+            title="Карточка контакта"
+            size="xl"
+            onClose={() => {
+              if (!page.saving) page.cancelEditing();
+            }}
+          >
+            {renderForm(true)}
           </Modal>
+        )}
+        <Modal opened={!!selected} title="Карточка контакта" onClose={() => setSelectedId(null)}>
+          {selected && (
+            <ContactCard
+              contact={selected}
+              onEdit={(contact) => {
+                setSelectedId(null);
+                page.startEditing(contact);
+              }}
+              onDelete={(id) => void page.removeContact(id)}
+            />
+          )}
+        </Modal>
 
-          <RelationForm
-            selfId={-user.id}
-            contacts={page.contacts}
-            onChanged={() => setRelationsVersion((v) => v + 1)}
-          />
+        <RelationForm
+          selfId={-user.id}
+          contacts={page.contacts}
+          onChanged={() => setRelationsVersion((v) => v + 1)}
+        />
 
-          <ContactGraph
-            onView={(c) => setSelectedId(c.id)}
-            selfId={-user.id}
-            contacts={page.contacts}
-            relationsVersion={relationsVersion}
-          />
+        <ContactGraph
+          onView={(c) => setSelectedId(c.id)}
+          selfId={-user.id}
+          contacts={page.contacts}
+          relationsVersion={relationsVersion}
+        />
 
-          <ContactList
-            onView={(c) => setSelectedId(c.id)}
-            contacts={page.contacts}
-            loading={page.loading}
-            error={page.error}
-            onRefresh={() => void page.loadContacts()}
-            onEdit={page.startEditing}
-            onDelete={(id) => void page.removeContact(id)}
-          />
-        </Box>
-      </AppShell.Main>
-    </AppShell>
+        <ContactList
+          onView={(c) => setSelectedId(c.id)}
+          contacts={page.contacts}
+          loading={page.loading}
+          error={page.error}
+          onRefresh={() => void page.loadContacts()}
+          onEdit={page.startEditing}
+          onDelete={(id) => void page.removeContact(id)}
+        />
+      </Box>
+    </Box>
   );
 }
