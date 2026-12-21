@@ -72,7 +72,13 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
       )}
       <Box className="contacts-content" w={pageWidth} mx="auto">
         <Group justify="flex-end" wrap="nowrap" gap="md" mb="lg">
-          <ThemeSwitcher />
+          <ThemeSwitcher
+            onContactsChanged={async () => {
+              methods.reload();
+              dates.reload();
+              await Promise.all([loadCategories(), page.loadContacts()]);
+            }}
+          />
           <AccountMenu user={user} onSignOut={onSignOut} />
         </Group>
         {categoryStatus === "error" && (
