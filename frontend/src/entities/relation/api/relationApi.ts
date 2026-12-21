@@ -6,9 +6,7 @@ export async function fetchRelations(): Promise<Relation[]> {
   return data;
 }
 
-export async function createRelation(
-  relation: RelationInput & { bidirectional?: boolean },
-): Promise<void> {
+export async function createRelation(relation: RelationInput): Promise<void> {
   await api.post("/relations", relation);
 }
 
@@ -26,9 +24,6 @@ export async function deleteRelation({ id1, id2, typeId }: RelationInput) {
   await api.delete(`/relations/${id1}/${id2}/${typeId}`);
 }
 
-export async function updateRelation(
-  { id1, id2, typeId }: RelationInput,
-  next: RelationInput & { bidirectional: boolean },
-) {
+export async function updateRelation({ id1, id2, typeId }: RelationInput, next: RelationInput) {
   await api.put(`/relations/${id1}/${id2}/${typeId}`, next);
 }

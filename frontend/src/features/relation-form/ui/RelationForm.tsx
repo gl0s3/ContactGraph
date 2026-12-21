@@ -1,7 +1,7 @@
 import { DeleteButton } from "@/shared/ui/DeleteButton";
 import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { useEffect, useState, type SubmitEvent } from "react";
-import { Button, Group, Modal, Paper, Radio, Select, SimpleGrid, Text, Title } from "@mantine/core";
+import { Button, Group, Modal, Paper, Select, SimpleGrid, Text, Title } from "@mantine/core";
 import type { Contact } from "@/entities/contact";
 import {
   updateRelation,
@@ -25,7 +25,6 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
   const [id1, setId1] = useState<string | null>(null);
   const [id2, setId2] = useState<string | null>(null);
   const [typeId, setTypeId] = useState<string | null>(null);
-  const [direction, setDirection] = useState<"one-way" | "two-way">("one-way");
   const types = useTypes("/relation-types");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -89,7 +88,6 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
         id1: Number(id1),
         id2: Number(id2),
         typeId: Number(typeId),
-        bidirectional: direction === "two-way",
       };
       if (editing) await updateRelation(editing, data);
       else await createRelation(data);
@@ -100,7 +98,6 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
       setId1(null);
       setId2(null);
       setTypeId(null);
-      setDirection("one-way");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Не удалось сохранить связь");
     } finally {
@@ -162,17 +159,9 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
             disabled={saving}
           />
 
-          <Radio.Group
-            label="Направление связи"
-            value={direction}
-            onChange={(value) => setDirection(value === "two-way" ? value : "one-way")}
-            disabled={saving}
-          >
-            <Group gap="sm" mt="xs">
-              <Radio value="one-way" label="От первого ко второму" />
-              <Radio value="two-way" label="В обе стороны" />
-            </Group>
-          </Radio.Group>
+          <Text size="sm" c="dimmed" style={{ alignSelf: "end" }}>
+            Направление: от первого контакта ко второму.
+          </Text>
         </SimpleGrid>
 
         {error && (
@@ -194,7 +183,6 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
                 setId1(null);
                 setId2(null);
                 setTypeId(null);
-                setDirection("one-way");
                 setError("");
               }}
             >
@@ -259,7 +247,6 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
                 setId1(String(r.id1));
                 setId2(String(r.id2));
                 setTypeId(String(r.typeId));
-                setDirection("one-way");
                 setError("");
                 setOpened(false);
               }}

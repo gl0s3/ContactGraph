@@ -1,3 +1,4 @@
+import { SHORT_TEXT_LIMIT } from "@/shared/model/limits";
 import { useMemo } from "react";
 import { TextInput } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
@@ -35,15 +36,12 @@ export function MethodField({
     onChange: input.onChange,
     onBlur: flush,
     error,
-    success:
-      checked && !error && (kind === "telegram" || kind === "email" || kind === "phone")
-        ? "Формат верный"
-        : undefined,
   };
   if (kind === "phone") return <PhoneField {...props} />;
   return (
     <TextInput
       {...props}
+      maxLength={SHORT_TEXT_LIMIT}
       label={kind === "email" || kind === "telegram" ? labels[kind] : "Значение"}
       placeholder={kind === "telegram" ? "@username или t.me/username" : undefined}
       type={kind === "email" ? "email" : "text"}

@@ -128,12 +128,6 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
           )}
         </Modal>
 
-        <RelationForm
-          selfId={-user.id}
-          contacts={page.contacts}
-          onChanged={() => setRelationsVersion((v) => v + 1)}
-        />
-
         <ContactGraph
           onView={(c) => setSelectedId(c.id)}
           selfId={-user.id}
@@ -150,6 +144,12 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
           onRefresh={() => void page.loadContacts()}
           onEdit={page.openForm}
           onDelete={(id) => void page.removeContact(id)}
+        />
+
+        <RelationForm
+          selfId={-user.id}
+          contacts={page.contacts}
+          onChanged={() => setRelationsVersion((v) => v + 1)}
         />
       </Box>
     </Box>
