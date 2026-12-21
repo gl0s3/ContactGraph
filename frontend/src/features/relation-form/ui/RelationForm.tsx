@@ -1,7 +1,7 @@
 import { DeleteButton } from "@/shared/ui/DeleteButton";
 import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { useEffect, useState, type SubmitEvent } from "react";
-import { Button, Group, Modal, Paper, Select, SimpleGrid, Text, Title } from "@mantine/core";
+import { Button, Group, Modal, Select, SimpleGrid, Text } from "@mantine/core";
 import type { Contact } from "@/entities/contact";
 import {
   updateRelation,
@@ -17,10 +17,11 @@ import { useTypes } from "@/features/type-management/useTypes";
 interface RelationFormProps {
   contacts: Contact[];
   selfId: number;
+  onClose: () => void;
   onChanged: () => void;
 }
 
-export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps) {
+export function RelationForm({ contacts, selfId, onChanged, onClose }: RelationFormProps) {
   const [editing, setEditing] = useState<Relation | null>(null);
   const [id1, setId1] = useState<string | null>(null);
   const [id2, setId2] = useState<string | null>(null);
@@ -32,7 +33,8 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
   const [opened, setOpened] = useState(false);
   const [relations, setRelations] = useState<Relation[]>([]);
   const [listError, setListError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const contactOptions = [
     { value: String(selfId), label: "Я" },
@@ -45,7 +47,6 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
   const people = new Map(contactOptions.map((option) => [Number(option.value), option.label]));
   const visible = relations.filter((r) => people.has(r.id1) && people.has(r.id2));
   useEffect(() => {
-    if (!opened) return;
     let active = true;
     fetchRelations()
       .then((items) => {
@@ -60,7 +61,7 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
     return () => {
       active = false;
     };
-  }, [opened]);
+  }, [revision]);
 
   async function remove(r: Relation) {
     setListError("");
@@ -77,9 +78,18 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
     }
   }
 
+  const duplicate = relations.some(
+    (r) =>
+      r !== editing &&
+      r.typeId === Number(typeId) &&
+      r.id1 === Math.min(Number(id1), Number(id2)) &&
+      r.id2 === Math.max(Number(id1), Number(id2)),
+  );
+  const canSave = !loading && id1 && id2 && typeId && id1 !== id2 && !duplicate;
+
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!id1 || !id2 || !typeId || id1 === id2 || saving) return;
+    if (!canSave || saving) return;
 
     setSaving(true);
     setError("");
@@ -91,13 +101,9 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
       };
       if (editing) await updateRelation(editing, data);
       else await createRelation(data);
-      setEditing(null);
       playActionEffect("success");
       onChanged();
-
-      setId1(null);
-      setId2(null);
-      setTypeId(null);
+      onClose();
     } catch (error) {
       setError(error instanceof Error ? error.message : "Не удалось сохранить связь");
     } finally {
@@ -106,16 +112,15 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
   }
 
   return (
-    <Paper withBorder shadow="xs" radius="md" p="lg" mb="lg">
-      <Title order={2} size="h4" mb="md">
-        {editing ? "Изменить связь" : "Добавить связь"}
-      </Title>
-
-      {editing && (
-        <Text size="sm" mb="sm">
-          Изменяется одно направление. Существующая обратная связь сохранится.
-        </Text>
-      )}
+    <Modal
+      opened
+      size="xl"
+      classNames={{ content: "winter-panel" }}
+      title={editing ? "Изменить связь" : "Добавить связь"}
+      onClose={() => {
+        if (!saving && !busy) onClose();
+      }}
+    >
       <form onSubmit={handleSubmit}>
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <Select
@@ -160,10 +165,15 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
           />
 
           <Text size="sm" c="dimmed" style={{ alignSelf: "end" }}>
-            Направление: от первого контакта ко второму.
+            Порядок контактов не важен.
           </Text>
         </SimpleGrid>
 
+        {duplicate && (
+          <Text c="red" role="alert" size="sm" mt="sm">
+            У этих контактов уже есть связь выбранного типа.
+          </Text>
+        )}
         {error && (
           <Text c="red" role="alert" size="sm" mt="sm">
             {error}
@@ -171,7 +181,7 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
         )}
 
         <Group mt="md">
-          <Button type="submit" loading={saving} disabled={!id1 || !id2 || !typeId || id1 === id2}>
+          <Button type="submit" loading={saving} disabled={!canSave}>
             {editing ? "Сохранить связь" : "Добавить связь"}
           </Button>
           {editing ? (
@@ -197,6 +207,7 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
                 setListError("");
                 setLoading(true);
                 setRelations([]);
+                setRevision((value) => value + 1);
                 setOpened(true);
               }}
             >
@@ -237,7 +248,7 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
         {visible.map((r) => (
           <Group key={[r.id1, r.id2, r.typeId].join("/")} justify="space-between">
             <Text>
-              {people.get(r.id1)} → {people.get(r.id2)} · {r.type.name}
+              {people.get(r.id1)} — {people.get(r.id2)} · {r.type.name}
             </Text>
             <Button
               variant="light"
@@ -255,7 +266,7 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
             </Button>
             <DeleteButton
               disabled={busy}
-              question={`Удалить связь «${people.get(r.id1)} → ${people.get(r.id2)} · ${r.type.name}»?`}
+              question={`Удалить связь «${people.get(r.id1)} — ${people.get(r.id2)} · ${r.type.name}»?`}
               onConfirm={() => void remove(r)}
             >
               Удалить связь
@@ -263,6 +274,6 @@ export function RelationForm({ contacts, selfId, onChanged }: RelationFormProps)
           </Group>
         ))}
       </Modal>
-    </Paper>
+    </Modal>
   );
 }

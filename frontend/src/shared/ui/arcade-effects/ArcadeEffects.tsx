@@ -131,7 +131,7 @@ export function ArcadeEffects() {
           frost={frost}
         />
       )}
-      <Box ref={layerRef} data-explosions={explosions} className="cg-fx-layer" aria-hidden="true" />
+      <Box ref={layerRef} className="cg-fx-layer" aria-hidden="true" />
     </>
   );
 }

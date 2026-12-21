@@ -168,7 +168,8 @@ function readDetails(items: unknown, dates: boolean) {
     ) {
       throw new ContactInputError("Некорректная дата");
     }
-    if (item.notes != null && (typeof item.notes !== "string" || item.notes.length > 2000))
+    const noteLimit = dates ? SHORT_TEXT_LIMIT : 2000;
+    if (item.notes != null && (typeof item.notes !== "string" || item.notes.length > noteLimit))
       throw new ContactInputError("Некорректное примечание");
     return {
       typeId: Number(item.typeId),

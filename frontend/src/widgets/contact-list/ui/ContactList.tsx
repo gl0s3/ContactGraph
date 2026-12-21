@@ -1,4 +1,4 @@
-import { UserPlusIcon, MagnifyingGlassIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react";
+import { MagnifyingGlassIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import {
   Group,
@@ -6,19 +6,20 @@ import {
   Button,
   Paper,
   Select,
+  SegmentedControl,
+  Table,
   SimpleGrid,
   Text,
   TextInput,
   Title,
 } from "@mantine/core";
 import type { Contact } from "@/entities/contact";
-import { ContactCard } from "./ContactCard";
+import { ContactCard, ContactTableRow } from "./ContactCard";
 
 interface ContactListProps {
   contacts: Contact[];
   loading: boolean;
   error: string;
-  onAdd: () => void;
   onRefresh: () => void;
   onView: (contact: Contact) => void;
   onEdit: (contact: Contact) => void;
@@ -29,12 +30,12 @@ export function ContactList({
   contacts,
   loading,
   error,
-  onAdd,
   onRefresh,
   onView,
   onEdit,
   onDelete,
 }: ContactListProps) {
+  const [view, setView] = useState("cards");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(null);
   const options = new Map(
@@ -72,9 +73,15 @@ export function ContactList({
             {visibleContacts.length} / {contacts.length}
           </Badge>
         </Group>
-        <Button leftSection={<UserPlusIcon size={18} />} onClick={onAdd}>
-          Добавить контакт
-        </Button>
+        <SegmentedControl
+          aria-label="Вид списка контактов"
+          value={view}
+          onChange={setView}
+          data={[
+            { value: "cards", label: "Карточки" },
+            { value: "table", label: "Таблица" },
+          ]}
+        />
       </Group>
 
       {error && (
@@ -117,6 +124,30 @@ export function ContactList({
         <Text c="dimmed">Загрузка контактов...</Text>
       ) : visibleContacts.length === 0 ? (
         <Text c="dimmed">{query || category ? "Контакты не найдены." : "Контактов пока нет."}</Text>
+      ) : view === "table" ? (
+        <Table.ScrollContainer minWidth={760}>
+          <Table striped highlightOnHover layout="fixed" style={{ overflowWrap: "anywhere" }}>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>ФИО</Table.Th>
+                <Table.Th>Категории</Table.Th>
+                <Table.Th>Способы связи</Table.Th>
+                <Table.Th w="32%">Действия</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {visibleContacts.map((contact) => (
+                <ContactTableRow
+                  key={contact.id}
+                  contact={contact}
+                  onView={onView}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                />
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
       ) : (
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3, xl: 4 }}>
           {visibleContacts.map((contact) => (

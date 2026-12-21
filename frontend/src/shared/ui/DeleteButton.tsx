@@ -10,7 +10,7 @@ export function DeleteButton({ question, onConfirm, children, ...props }: Props)
   const [opened, setOpened] = useState(false);
   return (
     <>
-      <Button type="button" color="red" variant="subtle" {...props} onClick={() => setOpened(true)}>
+      <Button type="button" color="red" variant="filled" {...props} onClick={() => setOpened(true)}>
         {children ?? "Удалить"}
       </Button>
       <Modal

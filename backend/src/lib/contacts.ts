@@ -270,20 +270,39 @@ export async function getAllRelations(userId: number) {
   if (!contacts.length || !types.length) return [];
   const ids = contacts.map(({ id }) => id);
   const typeIds = types.map(({ id }) => id);
-  return db.orm.Relation.where((relation) =>
+  const rows = await db.orm.Relation.where((relation) =>
     and(relation.id1.in(ids), relation.id2.in(ids), relation.typeId.in(typeIds)),
   )
     .include("type")
     .all();
+  // Older databases may contain both orders of the same typed relationship.
+  const unique = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) {
+    const relation = orderedRelation(row);
+    unique.set([relation.id1, relation.id2, relation.typeId].join("/"), relation);
+  }
+  return [...unique.values()];
+}
+
+function orderedRelation<T extends RelationData>(data: T): T {
+  return data.id1 < data.id2 ? data : { ...data, id1: data.id2, id2: data.id1 };
+}
+
+function matchingRelation(tx: Transaction, { id1, id2, typeId }: RelationData) {
+  return tx.orm.Relation.where((r) =>
+    and(
+      r.typeId.eq(typeId),
+      or(and(r.id1.eq(id1), r.id2.eq(id2)), and(r.id1.eq(id2), r.id2.eq(id1))),
+    ),
+  );
 }
 
 export class RelationConflictError extends Error {}
 
 async function insertRelation(tx: Transaction, data: RelationData) {
-  const reverse = { id1: data.id2, id2: data.id1, typeId: data.typeId };
-  if (await tx.orm.Relation.where(reverse).first())
-    throw new RelationConflictError("Уже есть обратная связь этого типа");
-  return tx.orm.Relation.create(data);
+  if (await matchingRelation(tx, data).first())
+    throw new RelationConflictError("Такая связь уже существует");
+  return tx.orm.Relation.create(orderedRelation(data));
 }
 
 export async function createRelation(userId: number, data: RelationData) {
@@ -293,7 +312,7 @@ export async function createRelation(userId: number, data: RelationData) {
 
 export async function deleteRelation(userId: number, data: RelationData) {
   await checkRelationOwnership(userId, data);
-  return db.orm.Relation.where(data).deleteAndCount();
+  return db.transaction((tx) => matchingRelation(tx, data).deleteAndCount());
 }
 
 export async function updateRelation(
@@ -304,7 +323,7 @@ export async function updateRelation(
   await checkRelationOwnership(userId, previous);
   await checkRelationOwnership(userId, next);
   await db.transaction(async (tx) => {
-    if (!(await tx.orm.Relation.where(previous).deleteAndCount()))
+    if (!(await matchingRelation(tx, previous).deleteAndCount()))
       throw new ResourceNotFoundError();
     await insertRelation(tx, next);
   });
