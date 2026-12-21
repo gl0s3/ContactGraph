@@ -1,9 +1,10 @@
+import { SHORT_TEXT_LIMIT } from "./lib/limits";
 import { handleError, rateLimit, securityHeaders } from "./lib/security";
 import express from "express";
 
 import {
   updateRelation,
-  createBidirectionalRelation,
+  RelationConflictError,
   createContact,
   createRelation,
   getAllContacts,
@@ -152,11 +153,12 @@ function readDetails(items: unknown, dates: boolean) {
       !Number.isSafeInteger(item.typeId) ||
       item.typeId < 1 ||
       typeof item.value !== "string" ||
-      item.value.length > 512 ||
       !item.value.trim()
     ) {
       throw new ContactInputError("Укажите тип и значение для каждой записи");
     }
+    if (!dates && item.value.length > SHORT_TEXT_LIMIT)
+      throw new ContactInputError(`Способ связи должен содержать не более ${SHORT_TEXT_LIMIT} символов`);
     const value = item.value.trim();
     if (
       dates &&
@@ -213,13 +215,13 @@ function readContactFields(body: unknown) {
   }
 
   for (const [key, limit] of Object.entries({
-    name: 120,
-    secondName: 120,
-    lastName: 120,
+    name: SHORT_TEXT_LIMIT,
+    secondName: SHORT_TEXT_LIMIT,
+    lastName: SHORT_TEXT_LIMIT,
     address: 512,
     notes: 4000,
-    phone: 64,
-    email: 254,
+    phone: SHORT_TEXT_LIMIT,
+    email: SHORT_TEXT_LIMIT,
   })) {
     const value = (body as Record<string, unknown>)[key];
     if (typeof value === "string" && value.length > limit)
@@ -382,9 +384,9 @@ async function saveRelation(req: import("express").Request, res: import("express
     });
   }
 
-  if (typeof bidirectional !== "boolean") {
+  if (bidirectional !== false) {
     return res.status(400).json({
-      error: "Поле bidirectional должно быть логическим значением",
+      error: "Двунаправленные связи не поддерживаются",
     });
   }
 
@@ -399,25 +401,15 @@ async function saveRelation(req: import("express").Request, res: import("express
       };
       if (!Object.values(previous).every(Number.isSafeInteger))
         return res.status(400).json({ error: "Некорректная связь" });
-      await updateRelation(userId, previous, data, bidirectional);
+      await updateRelation(userId, previous, data);
       return res.sendStatus(204);
     }
-    if (bidirectional) {
-      const relations = await createBidirectionalRelation(userId, data);
-
-      if (relations.length === 0) {
-        return res.status(409).json({
-          error: "Такая связь уже существует в обе стороны",
-        });
-      }
-
-      return res.status(201).json(relations);
-    }
-
     const relation = await createRelation(userId, data);
 
     return res.status(201).json(relation);
   } catch (error) {
+    if (error instanceof RelationConflictError)
+      return res.status(409).json({ error: error.message });
     if (error instanceof ResourceNotFoundError) {
       return res.status(404).json({
         error: "Контакт или тип связи не найден",
@@ -534,9 +526,9 @@ function registerDictionaryRoutes(
       )
         return res.status(400).json({ error: "Некорректный параметр уникальности" });
 
-      if (typeof name !== "string" || name.trim().length === 0 || name.length > 120) {
+      if (typeof name !== "string" || name.trim().length === 0 || name.length > SHORT_TEXT_LIMIT) {
         return res.status(400).json({
-          error: "Введите название от 1 до 120 символов",
+          error: `Введите название от 1 до ${SHORT_TEXT_LIMIT} символов`,
         });
       }
 
@@ -593,9 +585,9 @@ function registerDictionaryRoutes(
         });
       }
 
-      if (typeof name !== "string" || name.trim().length === 0 || name.length > 120) {
+      if (typeof name !== "string" || name.trim().length === 0 || name.length > SHORT_TEXT_LIMIT) {
         return res.status(400).json({
-          error: "Введите название от 1 до 120 символов",
+          error: `Введите название от 1 до ${SHORT_TEXT_LIMIT} символов`,
         });
       }
 

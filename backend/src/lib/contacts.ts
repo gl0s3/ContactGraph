@@ -277,33 +277,18 @@ export async function getAllRelations(userId: number) {
     .all();
 }
 
-// Создание направленной связи.
-export async function createRelation(userId: number, data: RelationData) {
-  await checkRelationOwnership(userId, data);
+export class RelationConflictError extends Error {}
 
-  return await db.orm.Relation.create(data);
+async function insertRelation(tx: Transaction, data: RelationData) {
+  const reverse = { id1: data.id2, id2: data.id1, typeId: data.typeId };
+  if (await tx.orm.Relation.where(reverse).first())
+    throw new RelationConflictError("Уже есть обратная связь этого типа");
+  return tx.orm.Relation.create(data);
 }
 
-// Создание двунаправленной связи.
-export async function createBidirectionalRelation(userId: number, data: RelationData) {
+export async function createRelation(userId: number, data: RelationData) {
   await checkRelationOwnership(userId, data);
-
-  const { id1, id2, typeId } = data;
-
-  return await db.orm.Relation.createAll(
-    [
-      data,
-      {
-        id1: id2,
-        id2: id1,
-        typeId,
-      },
-    ],
-    {
-      onConflict: "skip",
-      conflictOn: ["id1", "id2", "typeId"],
-    },
-  );
+  return db.transaction((tx) => insertRelation(tx, data));
 }
 
 export async function deleteRelation(userId: number, data: RelationData) {
@@ -315,18 +300,12 @@ export async function updateRelation(
   userId: number,
   previous: RelationData,
   next: RelationData,
-  bidirectional: boolean,
 ) {
   await checkRelationOwnership(userId, previous);
   await checkRelationOwnership(userId, next);
   await db.transaction(async (tx) => {
     if (!(await tx.orm.Relation.where(previous).deleteAndCount()))
       throw new ResourceNotFoundError();
-    await tx.orm.Relation.create(next);
-    if (bidirectional)
-      await tx.orm.Relation.createAll([{ ...next, id1: next.id2, id2: next.id1 }], {
-        onConflict: "skip",
-        conflictOn: ["id1", "id2", "typeId"],
-      });
+    await insertRelation(tx, next);
   });
 }
