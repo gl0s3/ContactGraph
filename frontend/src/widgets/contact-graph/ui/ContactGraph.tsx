@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ForceGraph2D from "react-force-graph-2d";
-import { Paper, Text, Title, useComputedColorScheme, useMantineTheme } from "@mantine/core";
+import {
+  Button,
+  Group,
+  Paper,
+  Text,
+  Title,
+  useComputedColorScheme,
+  useMantineTheme,
+} from "@mantine/core";
 import type { CategoryType } from "@/entities/category";
 import type { Contact } from "@/entities/contact";
 import { fetchRelations, type Relation } from "@/entities/relation";
@@ -10,6 +18,8 @@ interface ContactGraphProps {
   categories: CategoryType[];
   relationsVersion: number;
   selfName?: string;
+  onAddContact?: () => void;
+  onAddRelation?: () => void;
 }
 
 interface GraphNode {
@@ -38,16 +48,15 @@ interface GraphLink {
   dashed: boolean;
 }
 
-// Высоту можно задать в CSS или сделать адаптивной. Для примера — 700px.
-const HEIGHT = 700; 
-const SELF_RADIUS = 24;     // Увеличили узел "Я"
-const NODE_RADIUS = 10;     // Увеличили обычные узлы (было 7)
-const NODE_FONT_SIZE = 14;  // Увеличили шрифт (было 11)
-const CLOUD_PADDING = 30;   // Увеличили отступ в облаках (было 25)
+const HEIGHT = 700;
+const SELF_RADIUS = 24;
+const NODE_RADIUS = 10;
+const NODE_FONT_SIZE = 14;
+const CLOUD_PADDING = 30;
 const SELF_ID = "self" as const;
 
 const RELATION_COLORS = [
-  "#4dabf7", "#51cf66", "#ffd43b", "#cc5de8", 
+  "#4dabf7", "#51cf66", "#ffd43b", "#cc5de8",
   "#ff922b", "#20c997", "#f06595", "#ff6b6b",
 ];
 
@@ -56,6 +65,8 @@ export function ContactGraph({
   categories = [],
   relationsVersion,
   selfName = "Я",
+  onAddContact,
+  onAddRelation,
 }: ContactGraphProps) {
   const [relations, setRelations] = useState<Relation[]>([]);
   const [width, setWidth] = useState(600);
@@ -119,20 +130,18 @@ export function ContactGraph({
     ];
 
     const contactNodesMap = new Map<number, GraphNode>();
-    
+
     const uniqueGroupIds = Array.from(new Set(safeContacts.map(c => {
       const ids = (c.categories ?? []).map(cat => cat.id).sort((a,b)=>a-b);
       return ids.length > 0 ? ids.join("-") : `empty-${c.id}`;
     })));
 
     const groupCenters: Record<string, { x: number, y: number }> = {};
-    // Увеличили базовый радиус, чтобы граф растянулся на доступное пространство
     const baseRadius = Math.max(350, Math.min(width, HEIGHT) / 2.2);
-    
+
     uniqueGroupIds.forEach((groupId, index) => {
       const angle = (index * 2 * Math.PI) / uniqueGroupIds.length;
-      // Небольшой разброс радиусов для естественности
-      const radius = baseRadius + (index % 2 === 0 ? 0 : 60); 
+      const radius = baseRadius + (index % 2 === 0 ? 0 : 60);
       groupCenters[groupId] = {
         x: Math.cos(angle) * radius,
         y: Math.sin(angle) * radius,
@@ -157,10 +166,9 @@ export function ContactGraph({
       const idx = groupIndices[groupId] || 0;
       groupIndices[groupId] = idx + 1;
 
-      // Чуть увеличили разброс внутри группы для крупных узлов
-      const localRadius = count > 1 ? 35 : 0; 
+      const localRadius = count > 1 ? 35 : 0;
       const localAngle = (idx * 2 * Math.PI) / Math.max(count, 1);
-      
+
       const node: GraphNode = {
         id: c.id,
         label: `${c.name} ${c.lastName ?? ""}`.trim(),
@@ -217,12 +225,12 @@ export function ContactGraph({
             source: c1.id,
             target: c2.id,
             label: "",
-            curvature: 0, 
+            curvature: 0,
             color: sharedCategory?.color ?? mutedColor,
             dashed: false,
           });
           contactPairs.add(pairKey);
-          groupPairs.add(groupPairKey); 
+          groupPairs.add(groupPairKey);
         }
       }
     }
@@ -259,23 +267,37 @@ export function ContactGraph({
     const a = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry);
     const b = (2 * (x1 - cx) * dx) / (rx * rx) + (2 * (y1 - cy) * dy) / (ry * ry);
     const c = ((x1 - cx) ** 2) / (rx * rx) + ((y1 - cy) ** 2) / (ry * ry) - 1;
-    
+
     const discriminant = b * b - 4 * a * c;
     if (discriminant < 0) return null;
-    
+
     const t1 = (-b + Math.sqrt(discriminant)) / (2 * a);
     const t2 = (-b - Math.sqrt(discriminant)) / (2 * a);
-    
+
     const validTs = [t1, t2].filter(t => t > 0.001 && t < 0.999);
     if (validTs.length === 0) return null;
-    
+
     const t = Math.min(...validTs);
     return { x: x1 + t * dx, y: y1 + t * dy };
   };
 
   return (
     <Paper withBorder shadow="xs" radius="md" p="lg" mt="lg">
-      <Title order={2} size="h4" mb="xs">Граф связей</Title>
+      <Group justify="space-between" mb="xs">
+        <Title order={2} size="h4">Граф связей</Title>
+        <Group gap="xs">
+          {onAddContact && (
+            <Button size="xs" variant="default" onClick={onAddContact}>
+              Добавить контакт
+            </Button>
+          )}
+          {onAddRelation && (
+            <Button size="xs" onClick={onAddRelation}>
+              Добавить связь
+            </Button>
+          )}
+        </Group>
+      </Group>
       <div ref={containerRef} style={{ width: "100%", height: HEIGHT, overflow: "hidden", position: "relative" }}>
         {contacts.length === 0 ? (
           <Text c="dimmed">Контактов пока нет.</Text>
@@ -286,7 +308,7 @@ export function ContactGraph({
             width={width}
             height={HEIGHT}
             backgroundColor={backgroundColor}
-            cooldownTicks={0} 
+            cooldownTicks={0}
             warmupTicks={0}
             onNodeHover={(node) => {
                setHovered((node as GraphNode) ?? null);
@@ -337,7 +359,7 @@ export function ContactGraph({
               const src = l.source as GraphNode;
               const tgt = l.target as GraphNode;
 
-              if (typeof src.x !== "number" || typeof src.y !== "number" || 
+              if (typeof src.x !== "number" || typeof src.y !== "number" ||
                   typeof tgt.x !== "number" || typeof tgt.y !== "number") return;
 
               const getBounds = (node: GraphNode) => {
@@ -371,7 +393,7 @@ export function ContactGraph({
 
               let sx = src.x; let sy = src.y;
               let tx = tgt.x; let ty = tgt.y;
-              
+
               if (startInt && endInt) {
                 sx = startInt.x; sy = startInt.y;
                 tx = endInt.x; ty = endInt.y;
@@ -379,7 +401,7 @@ export function ContactGraph({
 
               ctx.beginPath();
               ctx.moveTo(sx, sy);
-              
+
               if (l.curvature !== 0) {
                 const dx = tx - sx;
                 const dy = ty - sy;
@@ -437,7 +459,7 @@ export function ContactGraph({
               ctx.beginPath();
               ctx.arc(x, y, radius, 0, 2 * Math.PI);
               ctx.lineWidth = 2 / globalScale;
-              ctx.strokeStyle = palette.length > 1 
+              ctx.strokeStyle = palette.length > 1
                 ? (isDark ? theme.colors.dark[7] : theme.white)
                 : (isDark ? theme.colors.dark[5] : theme.colors.gray[4]);
               ctx.stroke();

@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Container, Text, Title, Group } from "@mantine/core";
 import { fetchCategories, type CategoryType } from "@/entities/category";
 import type { User } from "@/entities/session";
-import { CategoryManager } from "@/features/category-management";
-import { AccountMenu } from "@/widgets/account-menu";
+import { SettingsMenu } from "@/features/settings-menu";
 import { ContactForm } from "@/features/contact-form";
 import { ContactList } from "@/widgets/contact-list";
 import { ContactGraph } from "@/widgets/contact-graph";
-import { useContactsPage } from "../model/useContactsPage";
 import { RelationForm } from "@/features/relation-form";
-import { ThemeSwitcher } from "@/features/theme-switcher";
+import { useContactsPage } from "../model/useContactsPage";
 
 export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const page = useContactsPage();
   const [relationsVersion, setRelationsVersion] = useState(0);
+  const [relationFormOpen, setRelationFormOpen] = useState(false);
+  const contactFormRef = useRef<HTMLDivElement>(null);
 
   const [categories, setCategories] = useState<CategoryType[]>([]);
   const [categoryStatus, setCategoryStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -37,10 +37,14 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
     <Container size="md" py="xl">
       <Group justify="space-between">
         <Title order={1}>ContactGraph</Title>
-        <Group>
-          <AccountMenu user={user} onSignOut={onSignOut} />
-          <ThemeSwitcher />
-        </Group>
+        <SettingsMenu
+          user={user}
+          categories={categories}
+          onCategoriesChanged={async () => {
+            await Promise.all([loadCategories(), page.loadContacts()]);
+          }}
+          onSignOut={onSignOut}
+        />
       </Group>
       <Text c="dimmed" mb="xl">
         Управление контактами
@@ -54,31 +58,24 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
           </Button>
         </Alert>
       )}
-      <Group mb="md">
-        <CategoryManager
-          categories={categories}
-          onChanged={async () => {
-            await Promise.all([loadCategories(), page.loadContacts()]);
-          }}
-        />
-      </Group>
-      <ContactForm
-        key={page.formKey}
-        initialValues={page.formValues}
-        categories={categories}
-        isEditing={page.editingId !== null}
-        saving={page.saving}
-        categoriesReady={categoryStatus === "ready"}
-        onCategoryCreated={(category) =>
-          setCategories((current) =>
-            current.some(({ id }) => id === category.id) ? current : [...current, category],
-          )
-        }
-        onSubmit={page.saveContact}
-        onCancel={page.cancelEditing}
-      />
 
-      <RelationForm contacts={page.contacts} onCreated={() => setRelationsVersion((v) => v + 1)} />
+      <div ref={contactFormRef}>
+        <ContactForm
+          key={page.formKey}
+          initialValues={page.formValues}
+          categories={categories}
+          isEditing={page.editingId !== null}
+          saving={page.saving}
+          categoriesReady={categoryStatus === "ready"}
+          onCategoryCreated={(category) =>
+            setCategories((current) =>
+              current.some(({ id }) => id === category.id) ? current : [...current, category],
+            )
+          }
+          onSubmit={page.saveContact}
+          onCancel={page.cancelEditing}
+        />
+      </div>
 
       <ContactList
         contacts={page.contacts}
@@ -89,10 +86,22 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
         onDelete={(id) => void page.removeContact(id)}
       />
 
-      <ContactGraph б
-        contacts={page.contacts} 
-        categories={page.categories}
-        relationsVersion={relationsVersion} />
+      <ContactGraph
+        contacts={page.contacts}
+        categories={categories}
+        relationsVersion={relationsVersion}
+        onAddContact={() =>
+          contactFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+        }
+        onAddRelation={() => setRelationFormOpen(true)}
+      />
+
+      <RelationForm
+        contacts={page.contacts}
+        opened={relationFormOpen}
+        onClose={() => setRelationFormOpen(false)}
+        onCreated={() => setRelationsVersion((v) => v + 1)}
+      />
     </Container>
   );
 }

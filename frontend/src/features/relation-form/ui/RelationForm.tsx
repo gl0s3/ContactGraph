@@ -3,13 +3,11 @@ import {
   Button,
   Group,
   Modal,
-  Paper,
   Radio,
   Select,
   SimpleGrid,
   Text,
   TextInput,
-  Title,
 } from "@mantine/core";
 import type { Contact } from "@/entities/contact";
 import {
@@ -21,10 +19,12 @@ import {
 
 interface RelationFormProps {
   contacts: Contact[];
+  opened: boolean;
+  onClose: () => void;
   onCreated: () => void;
 }
 
-export function RelationForm({ contacts, onCreated }: RelationFormProps) {
+export function RelationForm({ contacts, opened, onClose, onCreated }: RelationFormProps) {
   const [id1, setId1] = useState<string | null>(null);
   const [id2, setId2] = useState<string | null>(null);
   const [typeId, setTypeId] = useState<string | null>(null);
@@ -46,7 +46,10 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
   }));
 
   useEffect(() => {
+    if (!opened) return;
     let cancelled = false;
+    setLoadingTypes(true);
+    setLoadTypesError("");
     fetchRelationTypes()
       .then((types) => {
         if (!cancelled) setRelationTypes(types);
@@ -61,7 +64,15 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [opened]);
+
+  function resetForm() {
+    setId1(null);
+    setId2(null);
+    setTypeId(null);
+    setDirection("one-way");
+    setError("");
+  }
 
   function openTypeForm() {
     setTypeName("");
@@ -110,11 +121,8 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
       });
 
       onCreated();
-
-      setId1(null);
-      setId2(null);
-      setTypeId(null);
-      setDirection("one-way");
+      resetForm();
+      onClose();
     } catch (error) {
       setError(error instanceof Error ? error.message : "Не удалось сохранить связь");
     } finally {
@@ -123,87 +131,100 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
   }
 
   return (
-    <Paper withBorder shadow="xs" radius="md" p="lg" mb="lg">
-      <Title order={2} size="h4" mb="md">
-        Добавить связь
-      </Title>
+    <>
+      <Modal
+        opened={opened}
+        onClose={() => !saving && !savingType && onClose()}
+        title="Добавить связь"
+        size="lg"
+        centered
+      >
+        <form onSubmit={handleSubmit}>
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+            <Select
+              label="Первый контакт"
+              placeholder="Выберите контакт"
+              data={contactOptions}
+              value={id1}
+              onChange={(value) => {
+                setId1(value);
+                if (value === id2) setId2(null);
+              }}
+              searchable
+              required
+              disabled={saving}
+            />
 
-      <form onSubmit={handleSubmit}>
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-          <Select
-            label="Первый контакт"
-            placeholder="Выберите контакт"
-            data={contactOptions}
-            value={id1}
-            onChange={(value) => {
-              setId1(value);
-              if (value === id2) setId2(null);
-            }}
-            searchable
-            required
-            disabled={saving}
-          />
+            <Select
+              label="Второй контакт"
+              placeholder="Выберите контакт"
+              data={contactOptions.filter((c) => c.value !== id1)}
+              value={id2}
+              onChange={setId2}
+              searchable
+              required
+              disabled={saving}
+            />
 
-          <Select
-            label="Второй контакт"
-            placeholder="Выберите контакт"
-            data={contactOptions.filter((c) => c.value !== id1)}
-            value={id2}
-            onChange={setId2}
-            searchable
-            required
-            disabled={saving}
-          />
+            <Select
+              label="Тип связи"
+              placeholder={loadingTypes ? "Загрузка типов…" : "Выберите тип"}
+              nothingFoundMessage="Типы связей не найдены"
+              error={loadTypesError}
+              data={relationTypes.map((type) => ({
+                value: String(type.id),
+                label: type.name,
+              }))}
+              value={typeId}
+              onChange={setTypeId}
+              searchable
+              required
+              disabled={loadingTypes || saving}
+            />
 
-          <Select
-            label="Тип связи"
-            placeholder={loadingTypes ? "Загрузка типов…" : "Выберите тип"}
-            nothingFoundMessage="Типы связей не найдены"
-            error={loadTypesError}
-            data={relationTypes.map((type) => ({
-              value: String(type.id),
-              label: type.name,
-            }))}
-            value={typeId}
-            onChange={setTypeId}
-            searchable
-            required
-            disabled={loadingTypes || saving}
-          />
+            <Radio.Group
+              label="Направление связи"
+              value={direction}
+              onChange={setDirection}
+              disabled={saving}
+            >
+              <Group gap="sm" mt="xs">
+                <Radio value="one-way" label="От первого ко второму" />
+                <Radio value="two-way" label="В обе стороны" />
+              </Group>
+            </Radio.Group>
+          </SimpleGrid>
 
-          <Radio.Group
-            label="Направление связи"
-            value={direction}
-            onChange={setDirection}
-            disabled={saving}
-          >
-            <Group gap="sm" mt="xs">
-              <Radio value="one-way" label="От первого ко второму" />
-              <Radio value="two-way" label="В обе стороны" />
+          {error && (
+            <Text c="red" role="alert" size="sm" mt="sm">
+              {error}
+            </Text>
+          )}
+
+          <Group mt="md" justify="space-between">
+            <Button
+              type="button"
+              variant="default"
+              onClick={openTypeForm}
+              disabled={loadingTypes || saving}
+            >
+              Новый тип связи
+            </Button>
+            <Group>
+              <Button type="button" variant="default" onClick={onClose} disabled={saving}>
+                Отмена
+              </Button>
+              <Button
+                type="submit"
+                loading={saving}
+                disabled={!id1 || !id2 || !typeId || id1 === id2}
+              >
+                Добавить связь
+              </Button>
             </Group>
-          </Radio.Group>
-        </SimpleGrid>
-
-        {error && (
-          <Text c="red" role="alert" size="sm" mt="sm">
-            {error}
-          </Text>
-        )}
-
-        <Group mt="md">
-          <Button type="submit" loading={saving} disabled={!id1 || !id2 || !typeId || id1 === id2}>
-            Добавить связь
-          </Button>
-          <Button
-            type="button"
-            variant="default"
-            onClick={openTypeForm}
-            disabled={loadingTypes || saving}
-          >
-            Новый тип связи
-          </Button>
-        </Group>
-      </form>
+          </Group>
+        </form>
+      </Modal>
 
       <Modal
         opened={typeFormOpen}
@@ -243,6 +264,6 @@ export function RelationForm({ contacts, onCreated }: RelationFormProps) {
           </Group>
         </form>
       </Modal>
-    </Paper>
+    </>
   );
 }

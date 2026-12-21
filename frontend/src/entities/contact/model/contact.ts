@@ -35,6 +35,6 @@ export function contactToFormValues(contact: Contact): ContactFormValues {
     phone: contact.phone ?? "",
     email: contact.email ?? "",
     notes: contact.notes ?? "",
-    categoryIds: contact.categories.map(({ id }) => String(id)),
+    categoryIds: (contact.categories ?? []).map(({ id }) => String(id)),
   };
 }

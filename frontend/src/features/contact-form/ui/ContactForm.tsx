@@ -174,6 +174,11 @@ export function ContactForm({
         )}
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <TextInput
+            label="Фамилия"
+            autoComplete="family-name"
+            {...form.getInputProps("lastName")}
+          />
+          <TextInput
             label="Имя"
             autoComplete="given-name"
             withAsterisk
@@ -226,15 +231,15 @@ export function ContactForm({
             }
           />
           <TextInput
-            label="Фамилия"
-            autoComplete="family-name"
-            {...form.getInputProps("lastName")}
-          />
-          <TextInput
             label="Электронная почта"
             type="email"
             autoComplete="email"
             {...form.getInputProps("email")}
+          />
+          <TextInput
+            label="Заметки"
+            placeholder="Заметки"
+            {...form.getInputProps("notes")}
           />
           <MultiSelect
             label="Категории"
@@ -248,7 +253,6 @@ export function ContactForm({
             nothingFoundMessage="Категории не найдены"
             {...form.getInputProps("categoryIds")}
           />
-          <TextInput placeholder="Заметки" aria-label="Заметки" {...form.getInputProps("notes")} />
         </SimpleGrid>
 
         <Group mt="md">
