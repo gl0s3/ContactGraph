@@ -54,14 +54,13 @@ export function graphPaint(
       ctx.lineWidth = (selected ? 2 : 1) / scale;
       ctx.stroke();
     }
-    const base = highlight ? accent : dark ? "#b3b5c5" : "#747889";
     if (typeof node.id === "string") {
-      ctx.fillStyle = colors[0] ?? base;
+      ctx.fillStyle = colors[0];
       ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
     } else {
-      const count = Math.max(1, colors.length);
+      const count = colors.length;
       for (let i = 0; i < count; i++) {
-        ctx.fillStyle = colors[i] ?? base;
+        ctx.fillStyle = colors[i];
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.arc(x, y, r, (2 * Math.PI * i) / count, (2 * Math.PI * (i + 1)) / count);

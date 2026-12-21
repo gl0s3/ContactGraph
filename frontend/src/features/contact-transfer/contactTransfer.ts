@@ -111,7 +111,7 @@ function readDetail(value: unknown, isDate: boolean): PortableDetail {
   return {
     type,
     value: detail,
-    notes: isDate ? string(item.notes, "примечание", 2000) : "",
+    notes: isDate ? string(item.notes, "примечание", SHORT_TEXT_LIMIT) : "",
     ...(typeof item.isUnique === "boolean" && !isDate ? { isUnique: item.isUnique } : {}),
   };
 }

@@ -93,6 +93,7 @@ test("request size and field limits", async () => {
   const auth = await register("limits");
   for (const fields of [
     { name: "x".repeat(41) },
+    { importantDates: [{ typeId: 1, value: "2020-01-01", notes: "x".repeat(41) }] },
     { lastName: "я".repeat(41) },
     { secondName: "я".repeat(41) },
     { email: "a".repeat(36) + "@b.ru" },
@@ -166,6 +167,7 @@ test("relation edits are scoped and atomic", async () => {
   const id1 = (await request("/contacts", 201, auth, { name: "One" })).data.id;
   const id2 = (await request("/contacts", 201, auth, { name: "Two" })).data.id;
   const typeId = (await request("/relation-types", 200, auth)).data[0].id;
+  const otherType = (await request("/relation-types", 200, auth)).data[1].id;
   const edge = { id1, id2, typeId };
   const reverse = { id1: id2, id2: id1, typeId };
   await request("/relations", 400, auth, { ...edge, bidirectional: true });
@@ -173,8 +175,11 @@ test("relation edits are scoped and atomic", async () => {
   const path = `/relations/${id1}/${id2}/${typeId}`;
   await request(path, 404, await register("otheredges"), reverse, "PUT");
   await request(path, 400, auth, { ...reverse, bidirectional: true }, "PUT");
-  await request(path, 204, auth, reverse, "PUT");
+  await request(`/relations/${id2}/${id1}/${typeId}`, 204, auth, reverse, "PUT");
   await request("/relations", 409, auth, edge);
+  await request("/relations", 409, auth, reverse);
+  await request("/relations", 201, auth, { ...reverse, typeId: otherType });
+  await request(`/relations/${id2}/${id1}/${otherType}`, 204, auth, undefined, "DELETE");
   const third = (await request("/contacts", 201, auth, { name: "Three" })).data.id;
   await request("/relations", 201, auth, { ...edge, id2: third });
   await request(`/relations/${id1}/${third}/${typeId}`, 409, auth, edge, "PUT");

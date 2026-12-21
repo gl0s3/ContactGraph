@@ -1,5 +1,5 @@
 import { graphPaint } from "./graphPaint";
-import { PlusIcon, MinusIcon, CornersOutIcon } from "@phosphor-icons/react";
+import { UserPlusIcon, LinkIcon, PlusIcon, MinusIcon, CornersOutIcon } from "@phosphor-icons/react";
 import { buildGraph, type Vertex, type Edge } from "../model/buildGraph";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ForceGraph2D, { type ForceGraphMethods, type LinkObject } from "react-force-graph-2d";
@@ -15,14 +15,26 @@ import {
   ActionIcon,
   Tooltip,
 } from "@mantine/core";
+import { useSessionStorage } from "@mantine/hooks";
+import type { CategoryType } from "@/entities/category";
 import type { Contact } from "@/entities/contact";
 import { fetchRelations, type Relation } from "@/entities/relation";
 
 interface Props {
+  onAddContact: () => void;
+  onAddRelation: () => void;
   onView: (contact: Contact) => void;
   contacts: Contact[];
+  categories: CategoryType[];
   selfId: number;
   relationsVersion: number;
+}
+
+const minHeight = 240;
+const maxHeight = 1000;
+
+function clampHeight(value: number) {
+  return Math.min(maxHeight, Math.max(minHeight, Math.round(value)));
 }
 
 function tooltip(text: string) {
@@ -31,11 +43,26 @@ function tooltip(text: string) {
   return element.innerHTML;
 }
 
-export function ContactGraph({ contacts, selfId, relationsVersion, onView }: Props) {
+export function ContactGraph({
+  contacts,
+  categories,
+  selfId,
+  relationsVersion,
+  onView,
+  onAddContact,
+  onAddRelation,
+}: Props) {
   const [relations, setRelations] = useState<Relation[]>([]);
   const [showCategories, setShowCategories] = useState(false);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
+  const [height, setHeight] = useSessionStorage({
+    key: `contactgraph.height.${selfId}`,
+    defaultValue: 440,
+    getInitialValueInEffect: false,
+    deserialize: (raw) => Number.isFinite(Number(raw)) ? clampHeight(Number(raw)) : 440,
+  });
+  const dragStart = useRef<{ y: number; height: number } | null>(null);
   const [width, setWidth] = useState(600);
   const containerRef = useRef<HTMLDivElement>(null);
   const dark = useComputedColorScheme("light") === "dark";
@@ -48,7 +75,7 @@ export function ContactGraph({ contacts, selfId, relationsVersion, onView }: Pro
     const bounds = api?.getGraphBbox();
     if (!api || !bounds) return;
     const { x, y } = bounds;
-    const scale = Math.min(2.4, (width - 64) / (x[1] - x[0]), 350 / (y[1] - y[0]));
+    const scale = Math.min(2.4, (width - 64) / (x[1] - x[0]), (height - 90) / (y[1] - y[0]));
     api.centerAt((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, 300);
     api.zoom(Math.max(0.1, scale), 300);
   }
@@ -96,8 +123,8 @@ export function ContactGraph({ contacts, selfId, relationsVersion, onView }: Pro
   );
 
   const graphData = useMemo(
-    () => buildGraph(contacts, people, selfId, showCategories, visible),
-    [contacts, people, selfId, showCategories, visible],
+    () => buildGraph(contacts, people, selfId, showCategories ? categories : null, dark, visible),
+    [contacts, people, selfId, showCategories, categories, dark, visible],
   );
 
   useEffect(() => {
@@ -120,39 +147,47 @@ export function ContactGraph({ contacts, selfId, relationsVersion, onView }: Pro
           Граф связей
         </Title>
         <Group gap="sm">
-          <Switch
-            label="Показать связи с категориями"
-            checked={showCategories}
-            onChange={(event) => setShowCategories(event.currentTarget.checked)}
-          />
-          <ActionIcon.Group>
-            <Tooltip label="Уменьшить">
-              <ActionIcon
-                variant="default"
-                size="lg"
-                aria-label="Уменьшить"
-                onClick={() => zoom(1 / 1.5)}
-              >
-                <MinusIcon size={18} />
-              </ActionIcon>
-            </Tooltip>
-            <Tooltip label="Показать весь граф">
-              <ActionIcon variant="default" size="lg" aria-label="Показать весь граф" onClick={fit}>
-                <CornersOutIcon size={18} />
-              </ActionIcon>
-            </Tooltip>
-            <Tooltip label="Увеличить">
-              <ActionIcon
-                variant="default"
-                size="lg"
-                aria-label="Увеличить"
-                onClick={() => zoom(1.5)}
-              >
-                <PlusIcon size={18} />
-              </ActionIcon>
-            </Tooltip>
-          </ActionIcon.Group>
+          <Button leftSection={<UserPlusIcon size={18} />} onClick={onAddContact}>
+            Добавить контакт
+          </Button>
+          <Button leftSection={<LinkIcon size={18} />} onClick={onAddRelation}>
+            Добавить связь
+          </Button>
         </Group>
+      </Group>
+      <Group justify="space-between" mb="md">
+        <Switch
+          label="Показать связи с категориями"
+          checked={showCategories}
+          onChange={(event) => setShowCategories(event.currentTarget.checked)}
+        />
+        <ActionIcon.Group>
+          <Tooltip label="Уменьшить">
+            <ActionIcon
+              variant="default"
+              size="lg"
+              aria-label="Уменьшить"
+              onClick={() => zoom(1 / 1.5)}
+            >
+              <MinusIcon size={18} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label="Показать весь граф">
+            <ActionIcon variant="default" size="lg" aria-label="Показать весь граф" onClick={fit}>
+              <CornersOutIcon size={18} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label="Увеличить">
+            <ActionIcon
+              variant="default"
+              size="lg"
+              aria-label="Увеличить"
+              onClick={() => zoom(1.5)}
+            >
+              <PlusIcon size={18} />
+            </ActionIcon>
+          </Tooltip>
+        </ActionIcon.Group>
       </Group>
       {error && (
         <Alert color="red" role="alert">
@@ -193,15 +228,43 @@ export function ContactGraph({ contacts, selfId, relationsVersion, onView }: Pro
             if (person) onView(person);
           }}
           width={width}
-          height={440}
+          height={height}
           nodeLabel={(node) => tooltip(node.detail ?? node.label)}
           linkLabel={(edge) => tooltip(edge.label)}
           linkCurvature="curve"
           linkLineDash={(l) => (l.category ? [3, 2] : [])}
-          linkDirectionalArrowLength={(l) => (l.category ? 0 : 4)}
-          linkDirectionalArrowRelPos={0.85}
         />
       </Box>
+      <div
+        className="graph-resize"
+        role="separator"
+        tabIndex={0}
+        aria-label="Высота графа"
+        aria-valuemin={minHeight}
+        aria-valuemax={maxHeight}
+        aria-valuenow={height}
+        aria-valuetext={`${height} пикселей`}
+        title={`Высота графа · ${height} px`}
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          dragStart.current = { y: event.pageY, height };
+        }}
+        onPointerMove={(event) => {
+          const start = dragStart.current;
+          if (start && event.currentTarget.hasPointerCapture(event.pointerId)) {
+            setHeight(clampHeight(start.height + event.pageY - start.y));
+          }
+        }}
+        onLostPointerCapture={() => {
+          dragStart.current = null;
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+          event.preventDefault();
+          setHeight(clampHeight(height + (event.key === "ArrowUp" ? -20 : 20)));
+        }}
+      />
     </Paper>
   );
 }

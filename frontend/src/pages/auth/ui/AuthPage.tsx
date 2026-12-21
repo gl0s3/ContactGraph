@@ -1,3 +1,4 @@
+import { SHORT_TEXT_ERROR, SHORT_TEXT_LIMIT } from "@/shared/model/limits";
 import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { useState } from "react";
 import {
@@ -30,7 +31,7 @@ export function AuthPage({ onSuccess }: { onSuccess: (result: AuthResult) => voi
       name: (value) => {
         if (!isRegistering) return null;
         if (!value.trim()) return "Введите имя";
-        return value.trim().length <= 80 ? null : "Введите не более 80 символов";
+        return value.length <= SHORT_TEXT_LIMIT ? null : SHORT_TEXT_ERROR;
       },
       email: (value) => validateEmail(value.trim()),
       password: (value) => {
@@ -104,6 +105,7 @@ export function AuthPage({ onSuccess }: { onSuccess: (result: AuthResult) => voi
                 <TextInput
                   label="Имя"
                   autoComplete="name"
+                  maxLength={SHORT_TEXT_LIMIT}
                   required
                   {...form.getInputProps("name")}
                 />

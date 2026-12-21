@@ -66,6 +66,8 @@ export function ContactForm({
       for (const field of ["contactMethods", "importantDates"] as const) {
         values[field].forEach((row, index) => {
           const path = `${field}.${index}`;
+          if (field === "importantDates" && row.notes.length > SHORT_TEXT_LIMIT)
+            errors[`${path}.notes`] = SHORT_TEXT_ERROR;
           if (!row.typeId) errors[`${path}.typeId`] = "Выберите тип";
           const kind = field === "contactMethods" ? methodNames.get(row.typeId) : "date";
           const issue = validateMethod(kind, row.value);
@@ -182,6 +184,7 @@ export function ContactForm({
             placeholder="Выбери или создай категорию"
             searchValue={categorySearch}
             onSearchChange={setCategorySearch}
+            maxLength={SHORT_TEXT_LIMIT}
             disabled={form.submitting || saving}
             searchable
             clearable
@@ -196,8 +199,8 @@ export function ContactForm({
             autoComplete="additional-name"
             {...form.getInputProps("secondName")}
           />
-          <TextInput label="Адрес" {...form.getInputProps("address")} />
-          <Textarea label="Заметки" {...form.getInputProps("notes")} />
+          <Textarea rows={3} resize="none" label="Адрес" {...form.getInputProps("address")} />
+          <Textarea rows={3} resize="none" label="Заметки" {...form.getInputProps("notes")} />
         </SimpleGrid>
 
         {(["contactMethods", "importantDates"] as const).map((field) => {
@@ -252,12 +255,13 @@ export function ContactForm({
                     {isDate && (
                       <TextInput
                         label="Примечание"
+                        maxLength={SHORT_TEXT_LIMIT}
                         {...form.getInputProps(`${field}.${i}.notes`)}
                       />
                     )}
                     <Button
                       mt={{ base: 0, xs: 24 }}
-                      variant="subtle"
+                      variant="filled"
                       color="red"
                       onClick={() => form.removeListItem(field, i)}
                     >

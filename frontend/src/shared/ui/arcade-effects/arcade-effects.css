@@ -140,12 +140,6 @@ body:has(.cg-winter[data-frost="true"]) .winter-panel :is(h2, .mantine-Modal-tit
   --end-y: 59px;
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  body:has(.cg-fx-layer[data-explosions="true"]) :where(button, [role="button"]):not(:disabled, [aria-disabled="true"], [data-disabled], [data-loading], [data-cg-fx-ignore]):hover {
-    filter: brightness(1.09) drop-shadow(0 0 8px #ffab45);
-  }
-}
-
 @keyframes cg-fx-explosion {
   0% { opacity: .8; transform: translate(-50%, -50%) scale(.25) rotate(var(--rotation)); }
   24% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(var(--rotation)); }

@@ -23,3 +23,51 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Reserve the same space before and after Mantine inserts the validation message. */
+[data-contact-form] .mantine-InputWrapper-root {
+  --validation-space: 1.25rem;
+}
+
+[data-contact-form] .detail-row .mantine-InputWrapper-root,
+.auth-page form .mantine-InputWrapper-root {
+  --validation-space: 2.25rem;
+}
+
+:is([data-contact-form], .auth-page form) .mantine-InputWrapper-root {
+  &:not(:has(> .mantine-InputWrapper-error)) {
+    padding-bottom: var(--validation-space);
+  }
+
+  > .mantine-Input-wrapper {
+    margin-bottom: 0;
+  }
+
+  > .mantine-InputWrapper-error {
+    padding-top: 0.25rem;
+    min-height: var(--validation-space);
+  }
+}
+
+.graph-resize {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  margin-bottom: -12px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.graph-resize::before {
+  content: "";
+  width: 64px;
+  height: 5px;
+  border-radius: 4px;
+  background: var(--mantine-color-dimmed);
+}
+
+.graph-resize:is(:hover, :focus-visible, :active)::before {
+  background: var(--mantine-primary-color-filled);
+}

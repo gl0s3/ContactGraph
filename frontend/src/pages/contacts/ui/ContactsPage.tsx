@@ -18,6 +18,7 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
   const page = useContactsPage();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const selected = page.contacts.find((c) => c.id === selectedId);
+  const [relationOpen, setRelationOpen] = useState(false);
   const [relationsVersion, setRelationsVersion] = useState(0);
 
   const [categories, setCategories] = useState<CategoryType[]>([]);
@@ -135,6 +136,9 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
         </Modal>
 
         <ContactGraph
+          categories={categories}
+          onAddContact={() => page.openForm()}
+          onAddRelation={() => setRelationOpen(true)}
           onView={(c) => setSelectedId(c.id)}
           selfId={-user.id}
           contacts={page.contacts}
@@ -142,7 +146,6 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
         />
 
         <ContactList
-          onAdd={() => page.openForm()}
           onView={(c) => setSelectedId(c.id)}
           contacts={page.contacts}
           loading={page.loading}
@@ -152,11 +155,14 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
           onDelete={(id) => void page.removeContact(id)}
         />
 
-        <RelationForm
-          selfId={-user.id}
-          contacts={page.contacts}
-          onChanged={() => setRelationsVersion((v) => v + 1)}
-        />
+        {relationOpen && (
+          <RelationForm
+            selfId={-user.id}
+            contacts={page.contacts}
+            onChanged={() => setRelationsVersion((v) => v + 1)}
+            onClose={() => setRelationOpen(false)}
+          />
+        )}
       </Box>
     </Box>
   );

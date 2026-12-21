@@ -10,7 +10,7 @@ export function validateMethod(kind: string | undefined, value: string): string 
   if (!value.trim()) return "Укажите значение";
   if (kind !== "date" && value.length > SHORT_TEXT_LIMIT) return SHORT_TEXT_ERROR;
   if (kind === "telegram" && (value !== value.trim() || !telegramUsername(value)))
-    return "Введите имя Telegram из 5–32 символов, например @username";
+    return "Имя Telegram от 5 до 32 символов";
   if (kind === "phone" && !normalizePhone(value)) return "Введите корректный номер телефона";
   if (kind === "email") {
     const email = value.trim();
