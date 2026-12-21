@@ -1,5 +1,5 @@
 interface SessionToken {
-  token: string;
+  sessionId: string;
   expiresAt: number;
 }
 
@@ -14,14 +14,14 @@ export function readSessionToken(): SessionToken | null {
     if (
       value &&
       typeof value === "object" &&
-      "token" in value &&
-      typeof value.token === "string" &&
-      value.token &&
+      "sessionId" in value &&
+      typeof value.sessionId === "string" &&
+      value.sessionId &&
       "expiresAt" in value &&
       typeof value.expiresAt === "number" &&
       Number.isFinite(value.expiresAt)
     ) {
-      return { token: value.token, expiresAt: value.expiresAt };
+      return { sessionId: value.sessionId, expiresAt: value.expiresAt };
     }
   } catch {
     // An unavailable or malformed browser store cannot restore a session.
@@ -33,8 +33,8 @@ export function storeSessionToken(session: SessionToken) {
   sessionStorage.setItem(storageKey, JSON.stringify(session));
 }
 
-export function clearSessionToken(expectedToken?: string) {
-  if (expectedToken && readSessionToken()?.token !== expectedToken) return;
+export function clearSessionToken(expectedId?: string) {
+  if (expectedId && readSessionToken()?.sessionId !== expectedId) return;
   sessionStorage.removeItem(storageKey);
   events.dispatchEvent(new Event("cleared"));
 }

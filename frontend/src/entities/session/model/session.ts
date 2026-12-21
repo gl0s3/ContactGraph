@@ -11,6 +11,6 @@ export interface Credentials {
 
 export interface AuthResult {
   user: User;
-  token: string;
+  sessionId: string;
   expiresIn: number;
 }

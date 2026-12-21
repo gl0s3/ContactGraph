@@ -1,19 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Container, Text, Title, Group } from "@mantine/core";
+import { CheckIcon } from "@phosphor-icons/react";
+import { useTypes } from "@/features/type-management/useTypes";
+import { useCallback, useEffect, useState } from "react";
+import { Affix, Notification, Alert, Modal, Button, Box, Group } from "@mantine/core";
 import { fetchCategories, type CategoryType } from "@/entities/category";
 import type { User } from "@/entities/session";
-import { SettingsMenu } from "@/features/settings-menu";
+import { AccountMenu } from "@/widgets/account-menu";
 import { ContactForm } from "@/features/contact-form";
-import { ContactList } from "@/widgets/contact-list";
+import { ContactCard, ContactList } from "@/widgets/contact-list";
 import { ContactGraph } from "@/widgets/contact-graph";
-import { RelationForm } from "@/features/relation-form";
 import { useContactsPage } from "../model/useContactsPage";
+import { RelationForm } from "@/features/relation-form";
+import { ThemeSwitcher } from "@/features/theme-switcher";
+
+const pageWidth = { base: "94%", sm: "92%", lg: "88%" };
 
 export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const page = useContactsPage();
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const selected = page.contacts.find((c) => c.id === selectedId);
   const [relationsVersion, setRelationsVersion] = useState(0);
-  const [relationFormOpen, setRelationFormOpen] = useState(false);
-  const contactFormRef = useRef<HTMLDivElement>(null);
 
   const [categories, setCategories] = useState<CategoryType[]>([]);
   const [categoryStatus, setCategoryStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -33,75 +38,120 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
     void loadCategories();
   }, [loadCategories]);
 
+  const methods = useTypes("/contact-method-types");
+  const dates = useTypes("/important-date-types");
+  const editing = page.editingId !== null;
   return (
-    <Container size="md" py="xl">
-      <Group justify="space-between">
-        <Title order={1}>ContactGraph</Title>
-        <SettingsMenu
-          user={user}
-          categories={categories}
-          onCategoriesChanged={async () => {
-            await Promise.all([loadCategories(), page.loadContacts()]);
-          }}
-          onSignOut={onSignOut}
-        />
-      </Group>
-      <Text c="dimmed" mb="xl">
-        Управление контактами
-      </Text>
-
-      {categoryStatus === "error" && (
-        <Alert color="red" role="alert" mb="md">
-          Не удалось загрузить категории.{" "}
-          <Button variant="subtle" onClick={() => void loadCategories()}>
-            Повторить
-          </Button>
-        </Alert>
+    <Box component="main" className="contacts-main" mih="100dvh">
+      {page.created && (
+        <Affix position={{ top: 80, right: 12 }} zIndex={150}>
+          <Notification
+            role="status"
+            color="teal"
+            icon={<CheckIcon />}
+            title="Контакт добавлен"
+            withBorder
+            maw="min(24rem, 92vw)"
+            style={{ overflowWrap: "anywhere" }}
+            onClose={() => page.setCreated(null)}
+          >
+            {page.created.name} {page.created.lastName}
+            <Button
+              ml="xs"
+              size="compact-xs"
+              variant="subtle"
+              onClick={() => {
+                setSelectedId(page.created!.id);
+                page.setCreated(null);
+              }}
+            >
+              Открыть карточку
+            </Button>
+          </Notification>
+        </Affix>
       )}
+      <Box className="contacts-content" w={pageWidth} mx="auto">
+        <Group justify="flex-end" wrap="nowrap" gap="md" mb="lg">
+          <ThemeSwitcher />
+          <AccountMenu user={user} onSignOut={onSignOut} />
+        </Group>
+        {categoryStatus === "error" && (
+          <Alert color="red" role="alert" mb="md">
+            Не удалось загрузить категории.{" "}
+            <Button variant="subtle" onClick={() => void loadCategories()}>
+              Повторить
+            </Button>
+          </Alert>
+        )}
+        {page.formOpen && (
+          <Modal
+            opened
+            title={editing ? "Редактировать контакт" : "Добавить контакт"}
+            classNames={{ content: "winter-panel" }}
+            size="xl"
+            onClose={() => {
+              if (!page.saving) page.cancelEditing();
+            }}
+          >
+            <ContactForm
+              methods={methods}
+              dates={dates}
+              saveError={page.saveError}
+              onCategoriesChanged={async () => {
+                await Promise.all([loadCategories(), page.loadContacts()]);
+              }}
+              initialValues={page.formValues}
+              categories={categories}
+              isEditing={editing}
+              saving={page.saving}
+              categoriesReady={categoryStatus === "ready"}
+              onCategoryCreated={(category) =>
+                setCategories((current) =>
+                  current.some(({ id }) => id === category.id) ? current : [...current, category],
+                )
+              }
+              onSubmit={page.saveContact}
+              onCancel={page.cancelEditing}
+            />
+          </Modal>
+        )}
+        <Modal opened={!!selected} title="Карточка контакта" onClose={() => setSelectedId(null)}>
+          {selected && (
+            <ContactCard
+              contact={selected}
+              onEdit={(contact) => {
+                setSelectedId(null);
+                page.openForm(contact);
+              }}
+              onDelete={(id) => void page.removeContact(id)}
+            />
+          )}
+        </Modal>
 
-      <div ref={contactFormRef}>
-        <ContactForm
-          key={page.formKey}
-          initialValues={page.formValues}
-          categories={categories}
-          isEditing={page.editingId !== null}
-          saving={page.saving}
-          categoriesReady={categoryStatus === "ready"}
-          onCategoryCreated={(category) =>
-            setCategories((current) =>
-              current.some(({ id }) => id === category.id) ? current : [...current, category],
-            )
-          }
-          onSubmit={page.saveContact}
-          onCancel={page.cancelEditing}
+        <RelationForm
+          selfId={-user.id}
+          contacts={page.contacts}
+          onChanged={() => setRelationsVersion((v) => v + 1)}
         />
-      </div>
 
-      <ContactList
-        contacts={page.contacts}
-        loading={page.loading}
-        error={page.error}
-        onRefresh={() => void page.loadContacts()}
-        onEdit={page.startEditing}
-        onDelete={(id) => void page.removeContact(id)}
-      />
+        <ContactGraph
+          onView={(c) => setSelectedId(c.id)}
+          selfId={-user.id}
+          contacts={page.contacts}
+          relationsVersion={relationsVersion}
+        />
 
-      <ContactGraph
-        contacts={page.contacts}
-        categories={categories}
-        relationsVersion={relationsVersion}
-        onAddContact={() =>
-          contactFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-        }
-        onAddRelation={() => setRelationFormOpen(true)}
-      />
-
-      <RelationForm
-        contacts={page.contacts}
-        opened={relationFormOpen}
-        onClose={() => setRelationFormOpen(false)}
-        onCreated={() => setRelationsVersion((v) => v + 1)}
-      />
-    </Container>
+        <ContactList
+          onAdd={() => page.openForm()}
+          onView={(c) => setSelectedId(c.id)}
+          contacts={page.contacts}
+          loading={page.loading}
+          error={page.error}
+          onRefresh={() => void page.loadContacts()}
+          onEdit={page.openForm}
+          onDelete={(id) => void page.removeContact(id)}
+        />
+      </Box>
+    </Box>
   );
 }

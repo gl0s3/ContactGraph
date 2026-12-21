@@ -1,28 +1,34 @@
-import { useState, type ClipboardEvent } from "react";
+import { useState } from "react";
 import {
   Alert,
   Button,
   Group,
   MultiSelect,
-  Paper,
-  PhoneInput,
   SimpleGrid,
-  Text,
+  Select,
+  Textarea,
+  Stack,
   TextInput,
   Title,
-  type PhoneInputCountryData,
 } from "@mantine/core";
-import { isEmail, useForm } from "@mantine/form";
-import { CheckIcon } from "@phosphor-icons/react";
-import { getCountryCallingCode, type CountryCode } from "libphonenumber-js/max";
+import { CategoryManager } from "@/features/category-management";
+import { TypeManager } from "@/features/type-management/TypeManager";
+import type { useTypes } from "@/features/type-management/useTypes";
+import { useForm } from "@mantine/form";
+import { MethodField } from "./MethodField";
+import { validateMethod } from "../model/validateMethod";
 import { createCategory, randomCategoryColor, type CategoryType } from "@/entities/category";
-import type { ContactFormValues } from "@/entities/contact";
-import { getDefaultCountry, normalizePhone, parsePhone } from "../model/phone";
+import { methodLabel, type ContactFormValues } from "@/entities/contact";
+import { normalizePhone } from "../model/phone";
 
 interface ContactFormProps {
+  methods: ReturnType<typeof useTypes>;
+  dates: ReturnType<typeof useTypes>;
+  saveError: string;
   initialValues: ContactFormValues;
   categories: CategoryType[];
   categoriesReady: boolean;
+  onCategoriesChanged: () => Promise<void>;
   onCategoryCreated: (category: CategoryType) => void;
   isEditing: boolean;
   saving: boolean;
@@ -30,71 +36,46 @@ interface ContactFormProps {
   onCancel: () => void;
 }
 
-interface PhoneValue {
-  number: string;
-  country: CountryCode | undefined;
-}
-
-const countryNames = new Intl.DisplayNames("ru", { type: "region" });
-const validateEmail = isEmail("Введите корректный адрес электронной почты");
-
-function getCountryLabel(country: PhoneInputCountryData) {
-  return countryNames.of(country.iso2.toUpperCase()) ?? country.name;
-}
-
-function renderFlag(country: PhoneInputCountryData | null) {
-  if (!country) return null;
-
-  const flag = Array.from(country.iso2.toUpperCase(), (letter) =>
-    String.fromCodePoint(0x1f1e6 + letter.charCodeAt(0) - 65),
-  ).join("");
-
-  return <span aria-hidden="true">{flag}</span>;
-}
-
-function resolveCountry(value: string) {
-  return parsePhone(value)?.country?.toLowerCase();
-}
-
 export function ContactForm({
+  methods,
+  dates,
+  saveError,
   initialValues,
   categories,
   categoriesReady,
+  onCategoriesChanged,
   onCategoryCreated,
   isEditing,
   saving,
   onSubmit,
   onCancel,
 }: ContactFormProps) {
-  const [defaultCountry] = useState(
-    () => parsePhone(initialValues.phone)?.country ?? getDefaultCountry(navigator.languages),
+  const methodNames = new Map(
+    methods.items.map((type) => [String(type.id), type.name.toLowerCase()]),
   );
-  const form = useForm<Omit<ContactFormValues, "phone"> & { phone: PhoneValue }>({
-    initialValues: {
-      ...initialValues,
-      phone: { number: initialValues.phone, country: defaultCountry },
-    },
-    validateInputOnChange: ["name", "phone", "email"],
-    validateInputOnBlur: ["name", "phone", "email"],
-    validate: {
-      name: (value) => (value.trim() ? null : "Введите имя"),
-      phone: ({ number, country }) => {
-        if (!number || number === (country && "+" + getCountryCallingCode(country))) {
-          return "Введите номер телефона";
-        }
-
-        return normalizePhone(number, country)
-          ? null
-          : "Введите корректный номер для выбранной страны";
-      },
-      email: (value) => (value.trim() ? validateEmail(value.trim()) : null),
+  const form = useForm<ContactFormValues>({
+    initialValues,
+    mode: "uncontrolled",
+    validate: (values) => {
+      const errors: Record<string, string> = {};
+      if (!values.name.trim()) errors.name = "Введите имя";
+      for (const field of ["contactMethods", "importantDates"] as const) {
+        values[field].forEach((row, index) => {
+          const path = `${field}.${index}`;
+          if (!row.typeId) errors[`${path}.typeId`] = "Выберите тип";
+          const kind = field === "contactMethods" ? methodNames.get(row.typeId) : "date";
+          const issue = validateMethod(kind, row.value);
+          if (issue) errors[`${path}.value`] = issue;
+        });
+      }
+      return errors;
     },
   });
 
   const [categorySearch, setCategorySearch] = useState("");
   const [categoryError, setCategoryError] = useState("");
   const name = categorySearch.trim();
-  const selectedDrafts = form.values.categoryIds.filter((id) => id.startsWith("new:"));
+  const selectedDrafts = form.useWatchValue("categoryIds").filter((id) => id.startsWith("new:"));
   const canCreate =
     categoriesReady &&
     name &&
@@ -106,32 +87,13 @@ export function ContactForm({
     ...(canCreate ? [{ value: `new:${name}`, label: `Создать «${name}»` }] : []),
   ];
 
-  const phone = form.values.phone;
-  const phoneIsValid = normalizePhone(phone.number, phone.country);
-  const phoneInput = form.getInputProps("phone");
-
-  function handlePhonePaste(event: ClipboardEvent<HTMLInputElement>) {
-    const input = event.currentTarget;
-    const text = event.clipboardData.getData("text");
-    const pastedPhone = parsePhone(text, phone.country);
-    const replacesNumber = input.selectionStart === 0 && input.selectionEnd === input.value.length;
-    const dialCode = phone.country && "+" + getCountryCallingCode(phone.country);
-    const hasOnlyDialCode = !phone.number || phone.number === dialCode;
-
-    if (
-      pastedPhone?.country &&
-      !pastedPhone.ext &&
-      pastedPhone.isValid() &&
-      (replacesNumber || hasOnlyDialCode || /^\s*(\+|00)/.test(text))
-    ) {
-      event.preventDefault();
-      form.setFieldValue("phone", { number: pastedPhone.number, country: pastedPhone.country });
-    }
-  }
-
-  async function submit({ phone, ...values }: typeof form.values) {
-    const normalized = normalizePhone(phone.number, phone.country);
-    if (saving || !normalized) return;
+  async function submit(values: ContactFormValues) {
+    if (saving) return;
+    const contactMethods = values.contactMethods.map((method) =>
+      methodNames.get(method.typeId) === "phone"
+        ? { ...method, value: normalizePhone(method.value) ?? method.value }
+        : method,
+    );
 
     setCategoryError("");
     const categoryIds = categoriesReady
@@ -157,16 +119,35 @@ export function ContactForm({
       return;
     }
 
-    await onSubmit({ ...values, phone: normalized, email: values.email.trim(), categoryIds });
+    await onSubmit({
+      ...values,
+      contactMethods,
+      categoryIds,
+    });
   }
 
   return (
-    <Paper withBorder shadow="xs" radius="md" p="lg" mb="lg">
-      <Title order={2} size="h4" mb="md">
-        {isEditing ? "Редактировать контакт" : "Добавить контакт"}
-      </Title>
-
-      <form noValidate onSubmit={form.onSubmit(submit)}>
+    <>
+      <Group mb="md">
+        <CategoryManager categories={categories} onChanged={onCategoriesChanged} />
+        {(["contactMethods", "importantDates"] as const).map((field) => {
+          const isDate = field === "importantDates";
+          return (
+            <TypeManager
+              key={field}
+              title={isDate ? "Типы важных дат" : "Типы способов связи"}
+              path={isDate ? "/important-date-types" : "/contact-method-types"}
+              types={isDate ? dates : methods}
+              onRemove={(id) => {
+                form.getValues()[field].forEach((row, i) => {
+                  if (row.typeId === String(id)) form.setFieldValue(`${field}.${i}.typeId`, "");
+                });
+              }}
+            />
+          );
+        })}
+      </Group>
+      <form data-contact-form="" noValidate onSubmit={form.onSubmit(submit)}>
         {categoryError && (
           <Alert color="red" role="alert" mb="md">
             {categoryError}
@@ -174,74 +155,21 @@ export function ContactForm({
         )}
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <TextInput
-            label="Фамилия"
-            autoComplete="family-name"
-            {...form.getInputProps("lastName")}
-          />
-          <TextInput
+            data-autofocus
             label="Имя"
             autoComplete="given-name"
             withAsterisk
             required
             {...form.getInputProps("name")}
           />
-          <PhoneInput
-            label="Телефон"
-            withAsterisk
-            required
-            autoComplete="tel"
-            defaultCountry={defaultCountry.toLowerCase()}
-            placeholder={phone.country && "+" + getCountryCallingCode(phone.country)}
-            withCountryAutoDetect
-            resolveCountry={resolveCountry}
-            renderFlag={renderFlag}
-            getCountryLabel={getCountryLabel}
-            renderCountryOption={(country) => (
-              <Group gap="xs" justify="space-between" wrap="nowrap">
-                <Group gap="xs" wrap="nowrap">
-                  {renderFlag(country)}
-                  <span>{getCountryLabel(country)}</span>
-                </Group>
-                <Text component="span" size="xs" c="dimmed">
-                  +{country.dialCode}
-                </Text>
-              </Group>
-            )}
-            selectCountryLabel="Выбрать страну"
-            searchPlaceholder="Найти страну"
-            nothingFoundMessage="Страны не найдены"
-            value={phone.number}
-            onChange={(number, { country }) =>
-              form.setFieldValue("phone", {
-                number,
-                country: country ? (country.iso2.toUpperCase() as CountryCode) : undefined,
-              })
-            }
-            onPaste={handlePhonePaste}
-            onFocus={phoneInput.onFocus}
-            onBlur={phoneInput.onBlur}
-            error={phoneInput.error}
-            success={
-              phoneIsValid && !phoneInput.error ? (
-                <Group component="span" display="inline-flex" gap={4} role="status">
-                  <CheckIcon size={16} aria-hidden="true" />
-                  Номер телефона корректен
-                </Group>
-              ) : undefined
-            }
-          />
           <TextInput
-            label="Электронная почта"
-            type="email"
-            autoComplete="email"
-            {...form.getInputProps("email")}
-          />
-          <TextInput
-            label="Заметки"
-            placeholder="Заметки"
-            {...form.getInputProps("notes")}
+            label="Фамилия"
+            autoComplete="family-name"
+            {...form.getInputProps("lastName")}
           />
           <MultiSelect
+            comboboxProps={{ keepMounted: false }}
+            key={form.key("categoryIds")}
             label="Категории"
             data={categoryOptions}
             placeholder="Выбери или создай категорию"
@@ -253,25 +181,124 @@ export function ContactForm({
             nothingFoundMessage="Категории не найдены"
             {...form.getInputProps("categoryIds")}
           />
+          <TextInput
+            label="Отчество"
+            autoComplete="additional-name"
+            {...form.getInputProps("secondName")}
+          />
+          <TextInput label="Адрес" {...form.getInputProps("address")} />
+          <Textarea label="Заметки" {...form.getInputProps("notes")} />
         </SimpleGrid>
 
+        {(["contactMethods", "importantDates"] as const).map((field) => {
+          const isDate = field === "importantDates";
+          const types = isDate ? dates : methods;
+          return (
+            <Stack key={field} mt="md" gap="xs">
+              <Title order={3} size="h5">
+                {isDate ? "Важные даты" : "Способы связи"}
+              </Title>
+              {types.error && (
+                <Alert color="red">
+                  {types.error}{" "}
+                  <Button variant="subtle" onClick={types.reload}>
+                    Повторить
+                  </Button>
+                </Alert>
+              )}
+              {form.values[field].map((row, i) => {
+                const kind = isDate ? "date" : methodNames.get(row.typeId);
+
+                return (
+                  <Group
+                    className="detail-row"
+                    align="start"
+                    key={`${form.values[field].length}-${i}`}
+                  >
+                    <Select
+                      comboboxProps={{ keepMounted: false }}
+                      key={form.key(`${field}.${i}.typeId`)}
+                      label={isDate ? "Тип даты" : "Способ связи"}
+                      data={types.items.map((t) => ({
+                        value: String(t.id),
+                        label: isDate ? t.name : methodLabel(t.name),
+                      }))}
+                      searchable
+                      {...form.getInputProps(`${field}.${i}.typeId`)}
+                      onChange={(id) => {
+                        form.setFieldValue(`${field}.${i}.typeId`, id ?? "");
+                        form.clearFieldError(`${field}.${i}.value`);
+                      }}
+                    />
+                    {isDate ? (
+                      <TextInput
+                        label="Дата"
+                        type="date"
+                        {...form.getInputProps(`importantDates.${i}.value`)}
+                      />
+                    ) : (
+                      <MethodField key={row.typeId} form={form} index={i} kind={kind} />
+                    )}
+                    {isDate && (
+                      <TextInput
+                        label="Примечание"
+                        {...form.getInputProps(`${field}.${i}.notes`)}
+                      />
+                    )}
+                    <Button
+                      mt={{ base: 0, xs: 24 }}
+                      variant="subtle"
+                      color="red"
+                      onClick={() => form.removeListItem(field, i)}
+                    >
+                      Убрать
+                    </Button>
+                  </Group>
+                );
+              })}
+              <Group>
+                <Button
+                  variant="light"
+                  disabled={!isDate && !methods.items.length}
+                  onClick={() =>
+                    form.insertListItem(field, {
+                      typeId: isDate
+                        ? ""
+                        : String(
+                            methods.items.find((t) => t.name.toLowerCase() === "telegram")?.id ??
+                              "",
+                          ),
+                      value: "",
+                      notes: "",
+                    })
+                  }
+                >
+                  {isDate ? "Добавить дату" : "Добавить способ связи"}
+                </Button>
+              </Group>
+            </Stack>
+          );
+        })}
+        {saveError && (
+          <Alert color="red" role="alert" mt="md">
+            {saveError}
+          </Alert>
+        )}
         <Group mt="md">
           <Button type="submit" disabled={saving || form.submitting}>
             {saving || form.submitting ? "Сохранение..." : isEditing ? "Сохранить" : "Добавить"}
           </Button>
 
-          {isEditing && (
-            <Button
-              type="button"
-              variant="default"
-              onClick={onCancel}
-              disabled={form.submitting || saving}
-            >
-              Отмена
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="default"
+            onClick={onCancel}
+            disabled={form.submitting || saving}
+          >
+            Отмена
+          </Button>
         </Group>
       </form>
-    </Paper>
+    </>
   );
 }
