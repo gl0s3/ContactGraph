@@ -1,3 +1,4 @@
+import { SHORT_TEXT_LIMIT, SHORT_TEXT_ERROR } from "@/shared/model/limits";
 import { DeleteButton } from "@/shared/ui/DeleteButton";
 import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { Alert, Badge, Button, ColorInput, Group, Modal, Stack, TextInput } from "@mantine/core";
@@ -14,12 +15,7 @@ interface CategoryManagerProps {
 
 const emptyCategory = { name: "", color: "#228be6" };
 
-export function CategoryManager({
-  categories,
-  onChanged,
-  opened,
-  onClose,
-}: CategoryManagerProps) {
+export function CategoryManager({ categories, onChanged, opened, onClose }: CategoryManagerProps) {
   const [locallyOpened, setLocallyOpened] = useState(false);
   const [editing, setEditing] = useState<CategoryType | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,7 +23,10 @@ export function CategoryManager({
   const form = useForm({
     initialValues: emptyCategory,
     validate: {
-      name: (value) => (value.trim() ? null : "Введите название"),
+      name: (value) => {
+        if (!value.trim()) return "Введите название";
+        return value.length > SHORT_TEXT_LIMIT ? SHORT_TEXT_ERROR : null;
+      },
       color: (value) => (/^#[0-9a-f]{6}$/i.test(value) ? null : "Введите цвет в формате #RRGGBB"),
     },
   });
@@ -108,7 +107,12 @@ export function CategoryManager({
             onSubmit={form.onSubmit((values) => mutate(() => saveCategory(values, editing?.id)))}
           >
             <Stack gap="sm">
-              <TextInput label="Название" required {...form.getInputProps("name")} />
+              <TextInput
+                label="Название"
+                maxLength={SHORT_TEXT_LIMIT}
+                required
+                {...form.getInputProps("name")}
+              />
               <ColorInput label="Цвет" format="hex" required {...form.getInputProps("color")} />
               <Group>
                 <Button type="submit" loading={busy}>

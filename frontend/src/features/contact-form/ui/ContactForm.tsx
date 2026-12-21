@@ -1,3 +1,4 @@
+import { SHORT_TEXT_LIMIT, SHORT_TEXT_ERROR } from "@/shared/model/limits";
 import { useState } from "react";
 import {
   Alert,
@@ -59,6 +60,9 @@ export function ContactForm({
     validate: (values) => {
       const errors: Record<string, string> = {};
       if (!values.name.trim()) errors.name = "Введите имя";
+      for (const field of ["name", "lastName", "secondName"] as const) {
+        if (values[field].length > SHORT_TEXT_LIMIT) errors[field] = SHORT_TEXT_ERROR;
+      }
       for (const field of ["contactMethods", "importantDates"] as const) {
         values[field].forEach((row, index) => {
           const path = `${field}.${index}`;
@@ -79,6 +83,7 @@ export function ContactForm({
   const canCreate =
     categoriesReady &&
     name &&
+    name.length <= SHORT_TEXT_LIMIT &&
     !categories.some((category) => category.name.toLowerCase() === name.toLowerCase()) &&
     !selectedDrafts.some((id) => id.slice(4).toLowerCase() === name.toLowerCase());
   const categoryOptions = [
@@ -157,6 +162,7 @@ export function ContactForm({
           <TextInput
             data-autofocus
             label="Имя"
+            maxLength={SHORT_TEXT_LIMIT}
             autoComplete="given-name"
             withAsterisk
             required
@@ -164,6 +170,7 @@ export function ContactForm({
           />
           <TextInput
             label="Фамилия"
+            maxLength={SHORT_TEXT_LIMIT}
             autoComplete="family-name"
             {...form.getInputProps("lastName")}
           />
@@ -178,11 +185,14 @@ export function ContactForm({
             disabled={form.submitting || saving}
             searchable
             clearable
-            nothingFoundMessage="Категории не найдены"
+            nothingFoundMessage={
+              name.length > SHORT_TEXT_LIMIT ? SHORT_TEXT_ERROR : "Категории не найдены"
+            }
             {...form.getInputProps("categoryIds")}
           />
           <TextInput
             label="Отчество"
+            maxLength={SHORT_TEXT_LIMIT}
             autoComplete="additional-name"
             {...form.getInputProps("secondName")}
           />

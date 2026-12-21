@@ -1,3 +1,4 @@
+import { SHORT_TEXT_LIMIT, SHORT_TEXT_ERROR } from "@/shared/model/limits";
 import { DeleteButton } from "@/shared/ui/DeleteButton";
 import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { useState } from "react";
@@ -57,6 +58,10 @@ export function TypeManager({
         playActionEffect("delete");
         onRemove?.(item.id);
       } else {
+        if (name.length > SHORT_TEXT_LIMIT) {
+          setError(SHORT_TEXT_ERROR);
+          return;
+        }
         if (types.items.some((item) => item.name.toLowerCase() === name.trim().toLowerCase())) {
           setError("Тип с таким названием уже существует");
           return;
@@ -138,6 +143,7 @@ export function TypeManager({
           ))}
           <TextInput
             label="Название нового типа"
+            maxLength={SHORT_TEXT_LIMIT}
             value={name}
             onChange={(e) => setName(e.currentTarget.value)}
           />

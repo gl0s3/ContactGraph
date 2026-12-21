@@ -133,9 +133,7 @@ export function graphPaint(
     },
     linkCanvasObject,
     linkColor(link: Link) {
-      if (active(link)) return link.category ? link.color : accent;
-      if (focusing) return dark ? "#ffffff12" : "#15162712";
-      return dark ? "#a4a8c15c" : "#555b795e";
+      return link.color;
     },
     linkWidth: (link: Link) => (active(link) ? 2 : 1),
   };

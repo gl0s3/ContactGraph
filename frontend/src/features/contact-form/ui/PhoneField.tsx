@@ -1,3 +1,4 @@
+import { SHORT_TEXT_LIMIT } from "@/shared/model/limits";
 import { useState, type ClipboardEvent, type ReactNode } from "react";
 import { Group, PhoneInput, Text, type PhoneInputCountryData } from "@mantine/core";
 import { getCountryCallingCode, type CountryCode } from "libphonenumber-js/max";
@@ -26,13 +27,11 @@ export function PhoneField({
   value,
   onChange,
   onBlur,
-  success,
   error,
 }: {
   value: string;
   onChange: (value: string) => void;
   onBlur: () => void;
-  success?: string;
   error?: ReactNode;
 }) {
   const [country, setCountry] = useState<CountryCode | undefined>(
@@ -64,6 +63,7 @@ export function PhoneField({
     <PhoneInput
       label="Телефон"
       autoComplete="tel"
+      maxLength={SHORT_TEXT_LIMIT}
       defaultCountry="ru"
       comboboxProps={{ keepMounted: false }}
       placeholder={phone.country && "+" + getCountryCallingCode(phone.country)}
@@ -93,7 +93,6 @@ export function PhoneField({
       onPaste={handlePhonePaste}
       error={error}
       onBlur={onBlur}
-      success={success}
     />
   );
 }

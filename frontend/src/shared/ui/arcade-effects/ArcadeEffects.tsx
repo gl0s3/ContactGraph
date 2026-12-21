@@ -52,7 +52,7 @@ function createBurst(x: number, y: number, combo: number): HTMLDivElement {
 }
 
 export function ArcadeEffects() {
-  const { explosions, winter } = useEffectSettings();
+  const { explosions, winter, snowmen, garlands, snowdrifts, frost } = useEffectSettings();
   const layerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -122,7 +122,15 @@ export function ArcadeEffects() {
 
   return (
     <>
-      {winter && <WinterScene />}
+      {(winter || snowmen || garlands || snowdrifts || frost) && (
+        <WinterScene
+          snow={winter}
+          snowmen={snowmen}
+          garlands={garlands}
+          snowdrifts={snowdrifts}
+          frost={frost}
+        />
+      )}
       <Box ref={layerRef} data-explosions={explosions} className="cg-fx-layer" aria-hidden="true" />
     </>
   );

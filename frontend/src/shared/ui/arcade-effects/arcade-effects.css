@@ -8,6 +8,9 @@
   inset: 0;
   pointer-events: none;
   z-index: -1;
+}
+
+.cg-winter[data-frost="true"] {
   background: linear-gradient(#8edbff55, transparent 26%, transparent 65%, #76caff44);
 }
 
@@ -27,16 +30,16 @@ body:has(.cg-winter) {
   background: transparent;
 }
 
-#root:has(.cg-winter) :is(.contacts-content, .auth-page) {
-  padding-block: 84px clamp(100px, 13vw, 184px);
+#root:has(.cg-winter[data-garlands="true"]) :is(.contacts-content, .auth-page) {
+  padding-top: 84px;
 }
 
-#root:has(.cg-winter) .auth-page {
-  padding-top: 104px;
+#root:has(.cg-winter[data-snowmen="true"], .cg-winter[data-snowdrifts="true"]) :is(.contacts-content, .auth-page) {
+  padding-bottom: clamp(100px, 13vw, 184px);
 }
 
 /* The form is portalled to body, outside the page root. */
-body:has(.cg-winter) .winter-panel {
+body:has(.cg-winter[data-frost="true"]) .winter-panel {
   --frost: #c5edff;
   --ice: #8acff4;
   --ice-surface: #f6fcff;
@@ -51,23 +54,23 @@ body:has(.cg-winter) .winter-panel {
 
 }
 
-[data-mantine-color-scheme="dark"] body:has(.cg-winter) .winter-panel {
+[data-mantine-color-scheme="dark"] body:has(.cg-winter[data-frost="true"]) .winter-panel {
   --frost: #235370;
   --ice: #589bc2;
   --ice-surface: #132737;
   --ice-accent: #a5eaff;
 }
 
-body:has(.cg-winter) [data-cg-graph] {
+body:has(.cg-winter[data-frost="true"]) [data-cg-graph] {
   box-shadow: inset 0 0 22px #8cd8ff33;
   border: 1px solid var(--ice);
 }
 
-body:has(.cg-winter) .winter-panel .mantine-Modal-header {
+body:has(.cg-winter[data-frost="true"]) .winter-panel .mantine-Modal-header {
   background: linear-gradient(110deg, var(--frost), var(--ice-surface));
 }
 
-body:has(.cg-winter) .winter-panel :is(h2, .mantine-Modal-title)::before {
+body:has(.cg-winter[data-frost="true"]) .winter-panel :is(h2, .mantine-Modal-title)::before {
   content: "❄" / "";
   color: var(--ice-accent);
   margin-inline-end: 0.5em;

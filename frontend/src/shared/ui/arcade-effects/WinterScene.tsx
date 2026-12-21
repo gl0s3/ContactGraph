@@ -101,10 +101,19 @@ function snowman(ctx: CanvasRenderingContext2D, beat: number, color: string) {
   ctx.restore();
 }
 
+interface WinterOptions {
+  snow: boolean;
+  snowmen: boolean;
+  garlands: boolean;
+  snowdrifts: boolean;
+  frost: boolean;
+}
+
 function animateWinter(
   canvas: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
   reducedMotion: boolean,
+  options: WinterOptions,
 ) {
   const scene = canvas.parentElement!;
   let pageHeight = 0;
@@ -130,7 +139,9 @@ function animateWinter(
   function draw(time: number) {
     ctx.clearRect(0, 0, width, height);
     const offset = Math.max(0, -scene.getBoundingClientRect().top);
-    const count = Math.min(flakes.length, Math.ceil((width * height) / 2700) + 60);
+    const count = options.snow
+      ? Math.min(flakes.length, Math.ceil((width * height) / 2700) + 60)
+      : 0;
     for (let i = 0; i < count; i++) {
       const { x, y, depth, phase } = flakes[i];
       const left = x * width + 24 * Math.sin(time + phase);
@@ -145,17 +156,15 @@ function animateWinter(
         ctx.translate(left, top);
         ctx.rotate(phase + time * 0.5);
         ctx.font = 14 + depth * 17 + "px sans-serif";
-        const star = i % 15 === 0;
-        if (star) ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * 3 + phase);
-        ctx.fillStyle = star ? "#ffc338" : "#69bde9";
-        ctx.fillText(star ? "✦" : "❄", 0, 0);
+        ctx.fillStyle = "#69bde9";
+        ctx.fillText("❄", 0, 0);
         ctx.restore();
       } else {
         oval(ctx, left, top, radius, radius, i % 2 ? "#96d6ff" : "#fff");
       }
     }
     ctx.globalAlpha = 1;
-    if (offset < 70) {
+    if (options.garlands && offset < 70) {
       ctx.save();
       ctx.translate(0, -offset);
       garland(ctx, width, time, 0);
@@ -165,12 +174,12 @@ function animateWinter(
     const bottom = pageHeight - offset;
     if (bottom > height + 190) return;
     const scale = Math.min(1.35, Math.max(0.62, width / 1150));
-    for (let x = 0; x < width + 80; x += 80) {
+    for (let x = 0; options.snowdrifts && x < width + 80; x += 80) {
       oval(ctx, x, bottom + 12, 72, 32 + 8 * Math.sin(x), "#c7ebff");
       oval(ctx, x, bottom + 16, 72, 32 + 8 * Math.sin(x), "#f6fcff");
     }
     const dancers = Math.max(2, Math.floor(width / (118 * scale)));
-    for (let i = 0; i < dancers; i++) {
+    for (let i = 0; options.snowmen && i < dancers; i++) {
       ctx.save();
       ctx.translate(((i + 0.5) * width) / dancers, bottom - 12);
       ctx.scale(scale, scale);
@@ -207,18 +216,32 @@ function animateWinter(
   };
 }
 
-export function WinterScene() {
+export function WinterScene({ snow, snowmen, garlands, snowdrifts, frost }: WinterOptions) {
   const ref = useRef<HTMLCanvasElement>(null);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
-    if (canvas && ctx) return animateWinter(canvas, ctx, reducedMotion);
-  }, [reducedMotion]);
+    if (canvas && ctx)
+      return animateWinter(canvas, ctx, reducedMotion, {
+        snow,
+        snowmen,
+        garlands,
+        snowdrifts,
+        frost,
+      });
+  }, [reducedMotion, snow, snowmen, garlands, snowdrifts, frost]);
 
   return (
-    <div className="cg-winter" aria-hidden="true">
+    <div
+      className="cg-winter"
+      data-garlands={garlands}
+      data-snowmen={snowmen}
+      data-snowdrifts={snowdrifts}
+      data-frost={frost}
+      aria-hidden="true"
+    >
       <canvas ref={ref} />
     </div>
   );
