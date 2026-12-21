@@ -8,12 +8,19 @@ import { deleteCategory, saveCategory, type CategoryType } from "@/entities/cate
 interface CategoryManagerProps {
   categories: CategoryType[];
   onChanged: () => Promise<void>;
+  opened?: boolean;
+  onClose?: () => void;
 }
 
 const emptyCategory = { name: "", color: "#228be6" };
 
-export function CategoryManager({ categories, onChanged }: CategoryManagerProps) {
-  const [opened, setOpened] = useState(false);
+export function CategoryManager({
+  categories,
+  onChanged,
+  opened,
+  onClose,
+}: CategoryManagerProps) {
+  const [locallyOpened, setLocallyOpened] = useState(false);
   const [editing, setEditing] = useState<CategoryType | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -50,14 +57,17 @@ export function CategoryManager({ categories, onChanged }: CategoryManagerProps)
 
   return (
     <>
-      <Button variant="default" onClick={() => setOpened(true)}>
-        Управление категориями
-      </Button>
+      {opened === undefined && (
+        <Button variant="default" onClick={() => setLocallyOpened(true)}>
+          Управление категориями
+        </Button>
+      )}
       <Modal
-        opened={opened}
+        opened={opened ?? locallyOpened}
         onClose={() => {
           if (!busy) {
-            setOpened(false);
+            setLocallyOpened(false);
+            onClose?.();
             select(null);
           }
         }}

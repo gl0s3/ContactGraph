@@ -64,9 +64,10 @@ export function contactToFormValues(contact: Contact): ContactFormValues {
       value: d.value.slice(0, 10),
     })),
     notes: contact.notes ?? "",
-    categoryIds: contact.categories.map(({ id }) => String(id)),
+    categoryIds: (contact.categories ?? []).map(({ id }) => String(id)),
   };
 }
+
 export function methodLabel(name: string) {
   switch (name.toLowerCase()) {
     case "phone":
