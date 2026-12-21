@@ -1,3 +1,4 @@
+import { SHORT_TEXT_LIMIT } from "./limits";
 import "dotenv/config";
 
 import { randomUUID } from "node:crypto";
@@ -104,8 +105,8 @@ export async function registerUser(body: unknown) {
 
   const { name, email, password } = data;
 
-  if (typeof name !== "string" || name.trim().length === 0 || name.trim().length > 80) {
-    throw new AuthError(400, "Имя обязательно и должно содержать не более 80 символов");
+  if (typeof name !== "string" || name.trim().length === 0 || name.length > SHORT_TEXT_LIMIT) {
+    throw new AuthError(400, `Имя обязательно и должно содержать не более ${SHORT_TEXT_LIMIT} символов`);
   }
 
   if (

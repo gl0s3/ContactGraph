@@ -92,13 +92,21 @@ test("contacts, dictionaries and graph are scoped to their owner", async () => {
 test("request size and field limits", async () => {
   const auth = await register("limits");
   for (const fields of [
-    { name: "x".repeat(121) },
+    { name: "x".repeat(41) },
+    { lastName: "я".repeat(41) },
+    { secondName: "я".repeat(41) },
+    { email: "a".repeat(36) + "@b.ru" },
     { categoryIds: Array(101).fill(1) },
     { notes: "a".repeat(4001) },
     { importantDates: Array(51).fill({ typeId: 1, value: "2026-01-01" }) },
   ]) {
     await request("/contacts", 400, auth, { name: "Test", ...fields });
   }
+  const name = "я".repeat(40);
+  const { data } = await request("/contacts", 201, auth, { name, notes: name + "!" });
+  await request("/contacts/" + data.id, 400, auth, { name: name + "!" }, "PUT");
+  const category = await request("/category-types", 201, auth, { name });
+  await request("/category-types/" + category.data.id, 400, auth, { name: name + "!" }, "PUT");
   await request("/contacts", 413, auth, { name: "x".repeat(65536) });
 });
 test("authentication throttling returns retry delay", async () => {
@@ -160,12 +168,16 @@ test("relation edits are scoped and atomic", async () => {
   const typeId = (await request("/relation-types", 200, auth)).data[0].id;
   const edge = { id1, id2, typeId };
   const reverse = { id1: id2, id2: id1, typeId };
-  await request("/relations", 201, auth, edge);
+  await request("/relations", 400, auth, { ...edge, bidirectional: true });
+  await request("/relations", 201, auth, { ...edge, bidirectional: false });
   const path = `/relations/${id1}/${id2}/${typeId}`;
   await request(path, 404, await register("otheredges"), reverse, "PUT");
+  await request(path, 400, auth, { ...reverse, bidirectional: true }, "PUT");
   await request(path, 204, auth, reverse, "PUT");
-  await request("/relations", 201, auth, edge);
-  await request(path, 409, auth, reverse, "PUT");
+  await request("/relations", 409, auth, edge);
+  const third = (await request("/contacts", 201, auth, { name: "Three" })).data.id;
+  await request("/relations", 201, auth, { ...edge, id2: third });
+  await request(`/relations/${id1}/${third}/${typeId}`, 409, auth, edge, "PUT");
   assert.equal((await request("/relations", 200, auth)).data.length, 2);
 });
 
