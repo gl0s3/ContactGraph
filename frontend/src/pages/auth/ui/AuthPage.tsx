@@ -26,11 +26,13 @@ export function AuthPage({ onSuccess }: { onSuccess: (result: AuthResult) => voi
   const [submitting, setSubmitting] = useState(false);
   const form = useForm({
     initialValues: { name: "", email: "", password: "", confirmPassword: "" },
+    validateInputOnChange: true,
     validateInputOnBlur: true,
     validate: {
       name: (value) => {
         if (!isRegistering) return null;
         if (!value.trim()) return "Введите имя";
+        if (!/\p{L}/u.test(value)) return "Укажите хотя бы одну букву";
         return value.length <= SHORT_TEXT_LIMIT ? null : SHORT_TEXT_ERROR;
       },
       email: (value) => validateEmail(value.trim()),
@@ -48,6 +50,10 @@ export function AuthPage({ onSuccess }: { onSuccess: (result: AuthResult) => voi
       },
     },
     onValuesChange: () => setError(""),
+  });
+
+  form.watch("password", () => {
+    if (isRegistering && form.isTouched("confirmPassword")) form.validateField("confirmPassword");
   });
 
   async function submit({ name, email, password }: typeof form.values) {

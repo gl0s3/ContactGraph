@@ -36,7 +36,7 @@ export function graphPaint(
   const focusing = !!hovered || !!adjacent;
   const radius = (node: Node, scale: number) => {
     const degree = neighbors.get(node.id)?.size ?? 0;
-    const size = node.id === selfId ? 7 : 4 + Math.min(3, Math.log2(1 + degree));
+    const size = node.id === selfId ? 16 : 10 + Math.min(4, Math.log2(1 + degree));
     return size / Math.sqrt(Math.max(0.25, scale));
   };
 
@@ -67,19 +67,67 @@ export function graphPaint(
         ctx.fill();
       }
     }
-    const alpha = selected ? 1 : fade(scale, 0.55, 1.1);
-    if (alpha > 0) {
-      ctx.globalAlpha *= alpha;
-      ctx.font = `${highlight ? 600 : 450} ${13 / scale}px system-ui`;
+    if (typeof node.id === "number" && r * scale >= 9) {
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.79, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = selected || node.id === selfId ? accent : ink;
       ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = halo;
-      ctx.lineWidth = 3 / scale;
+      ctx.textBaseline = "middle";
+      ctx.font = `700 ${r * 0.85}px system-ui`;
+      ctx.fillText(node.initials ?? "Я", x, y, r * 1.36);
+    }
+    ctx.restore();
+    const transform = ctx.getTransform();
+    const cx = x * transform.a + transform.e;
+    const cy = y * transform.d + transform.f;
+    if (cx >= 0 && cy >= 0 && cx <= ctx.canvas.width && cy <= ctx.canvas.height) {
+      frameNodes.push(node);
+    }
+  }
+
+  const frameNodes: Node[] = [];
+
+  function drawLabels(ctx: CanvasRenderingContext2D, scale: number) {
+    // Work in screen pixels so text and spacing stay legible while zooming.
+    ctx.save();
+    ctx.scale(1 / scale, 1 / scale);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = halo;
+    const occupied: { x: number; y: number; w: number; h: number }[] = [];
+    for (const node of frameNodes) {
+      const r = radius(node, scale) * scale;
+      occupied.push({ x: (node.x ?? 0) * scale, y: (node.y ?? 0) * scale, w: r, h: r });
+    }
+    function priority(node: Node) {
+      if (node.id === focus) return 3;
+      if (related(node)) return 2;
+      return node.id === selfId ? 1 : 0;
+    }
+    frameNodes.sort((a, b) => priority(b) - priority(a));
+    for (const node of frameNodes) {
+      const selected = node.id === focus;
+      if (focusing && !related(node)) continue;
+      if (scale < 0.48 && !priority(node)) continue;
+      const x = (node.x ?? 0) * scale;
+      const y = (node.y ?? 0) * scale;
+      const gap = radius(node, scale) * scale + 14;
+      ctx.font = selected ? "bold 14px system-ui" : "500 13px system-ui";
+      const label = node.label.length > 24 ? node.label.slice(0, 23) + "…" : node.label;
+      const w = ctx.measureText(label).width / 2 + 5;
+      const top = [y + gap, y - gap].find((cy) =>
+        !occupied.some((box) => Math.abs(x - box.x) < w + box.w && Math.abs(cy - box.y) < 10 + box.h),
+      );
+      if (top === undefined && !selected) continue;
+      const cy = top ?? y + gap;
+      occupied.push({ x, y: cy, w, h: 10 });
       ctx.fillStyle = selected ? accent : ink;
-      const top = y + r + 6 / scale;
-      ctx.strokeText(node.label, x, top);
-      ctx.fillText(node.label, x, top);
+      ctx.strokeText(label, x, cy);
+      ctx.fillText(label, x, cy);
     }
     ctx.restore();
   }
@@ -123,6 +171,10 @@ export function graphPaint(
   }
 
   return {
+    onRenderFramePre() {
+      frameNodes.length = 0;
+    },
+    onRenderFramePost: drawLabels,
     nodeCanvasObject,
     nodePointerAreaPaint(node: Node, color: string, ctx: CanvasRenderingContext2D, scale: number) {
       ctx.fillStyle = color;
@@ -132,8 +184,8 @@ export function graphPaint(
     },
     linkCanvasObject,
     linkColor(link: Link) {
-      return link.color;
+      return focusing && !active(link) ? link.color + "35" : link.color;
     },
-    linkWidth: (link: Link) => (active(link) ? 2 : 1),
+    linkWidth: (link: Link) => (active(link) ? 2.6 : 1.4),
   };
 }

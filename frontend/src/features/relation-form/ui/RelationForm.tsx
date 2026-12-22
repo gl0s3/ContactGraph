@@ -2,7 +2,7 @@ import { DeleteButton } from "@/shared/ui/DeleteButton";
 import { playActionEffect } from "@/shared/ui/arcade-effects";
 import { useEffect, useState, type SubmitEvent } from "react";
 import { Button, Group, Modal, Select, SimpleGrid, Text } from "@mantine/core";
-import type { Contact } from "@/entities/contact";
+import { contactName, type Contact } from "@/entities/contact";
 import {
   updateRelation,
   createRelation,
@@ -27,6 +27,11 @@ export function RelationForm({ contacts, selfId, onChanged, onClose }: RelationF
   const [id2, setId2] = useState<string | null>(null);
   const [typeId, setTypeId] = useState<string | null>(null);
   const types = useTypes("/relation-types");
+  const [touched, setTouched] = useState({ first: false, second: false, type: false });
+  function touch(field: keyof typeof touched) {
+    setTouched((current) => ({ ...current, [field]: true }));
+    setError("");
+  }
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -40,7 +45,7 @@ export function RelationForm({ contacts, selfId, onChanged, onClose }: RelationF
     { value: String(selfId), label: "Я" },
     ...contacts.map((contact) => ({
       value: String(contact.id),
-      label: [contact.name, contact.secondName, contact.lastName].filter(Boolean).join(" "),
+      label: contactName(contact),
     })),
   ];
 
@@ -121,14 +126,17 @@ export function RelationForm({ contacts, selfId, onChanged, onClose }: RelationF
         if (!saving && !busy) onClose();
       }}
     >
-      <form onSubmit={handleSubmit}>
+      <form className="live-validation" noValidate onSubmit={handleSubmit}>
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <Select
             label="Первый контакт"
             placeholder="Выберите контакт"
             data={contactOptions}
             value={id1}
+            error={touched.first && !id1 && "Выберите контакт"}
+            onBlur={() => touch("first")}
             onChange={(value) => {
+              touch("first");
               setId1(value);
               if (value === id2) setId2(null);
             }}
@@ -142,7 +150,12 @@ export function RelationForm({ contacts, selfId, onChanged, onClose }: RelationF
             placeholder="Выберите контакт"
             data={contactOptions.filter((c) => c.value !== id1)}
             value={id2}
-            onChange={setId2}
+            error={touched.second && !id2 && "Выберите контакт"}
+            onBlur={() => touch("second")}
+            onChange={(value) => {
+              touch("second");
+              setId2(value);
+            }}
             searchable
             required
             disabled={saving}
@@ -152,13 +165,17 @@ export function RelationForm({ contacts, selfId, onChanged, onClose }: RelationF
             label="Тип связи"
             placeholder="Выберите тип"
             nothingFoundMessage="Типы связей не найдены"
-            error={types.error}
+            error={types.error || (touched.type && !typeId && "Выберите тип связи")}
+            onBlur={() => touch("type")}
             data={types.items.map((type) => ({
               value: String(type.id),
               label: type.name,
             }))}
             value={typeId}
-            onChange={setTypeId}
+            onChange={(value) => {
+              touch("type");
+              setTypeId(value);
+            }}
             searchable
             required
             disabled={saving}
@@ -189,6 +206,7 @@ export function RelationForm({ contacts, selfId, onChanged, onClose }: RelationF
               disabled={saving}
               variant="default"
               onClick={() => {
+                setTouched({ first: false, second: false, type: false });
                 setEditing(null);
                 setId1(null);
                 setId2(null);

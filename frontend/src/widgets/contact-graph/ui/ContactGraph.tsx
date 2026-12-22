@@ -1,5 +1,12 @@
 import { graphPaint } from "./graphPaint";
-import { UserPlusIcon, LinkIcon, PlusIcon, MinusIcon, CornersOutIcon } from "@phosphor-icons/react";
+import {
+  UserPlusIcon,
+  LinkIcon,
+  PlusIcon,
+  MinusIcon,
+  CornersOutIcon,
+  MagnifyingGlassIcon,
+} from "@phosphor-icons/react";
 import { buildGraph, type Vertex, type Edge } from "../model/buildGraph";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ForceGraph2D, { type ForceGraphMethods, type LinkObject } from "react-force-graph-2d";
@@ -8,6 +15,7 @@ import {
   Alert,
   Button,
   Paper,
+  Select,
   Switch,
   Title,
   useComputedColorScheme,
@@ -17,7 +25,7 @@ import {
 } from "@mantine/core";
 import { useSessionStorage } from "@mantine/hooks";
 import type { CategoryType } from "@/entities/category";
-import type { Contact } from "@/entities/contact";
+import { contactName, matchesContact, type Contact } from "@/entities/contact";
 import { fetchRelations, type Relation } from "@/entities/relation";
 
 interface Props {
@@ -69,16 +77,28 @@ export function ContactGraph({
   const graph = useRef<ForceGraphMethods<Vertex, Edge> | undefined>(undefined);
   const [focus, setFocus] = useState<Vertex["id"] | null>(null);
   const [hovered, setHovered] = useState<LinkObject<Vertex, Edge> | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const contactsById = useMemo(() => new Map(contacts.map((c) => [c.id, c])), [contacts]);
+  const selected = selectedId === null ? undefined : contactsById.get(selectedId);
   const needsFit = useRef(true);
-  function fit() {
+
+  function fit(personId?: number) {
     const api = graph.current;
-    const bounds = api?.getGraphBbox();
+    const bounds = api?.getGraphBbox(personId == null ? undefined : (node) => node.id === personId);
     if (!api || !bounds) return;
     const { x, y } = bounds;
-    const scale = Math.min(2.4, (width - 64) / (x[1] - x[0]), (height - 90) / (y[1] - y[0]));
+    const scale = Math.min(2.4, (width - 140) / (x[1] - x[0]), (height - 100) / (y[1] - y[0]));
     api.centerAt((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, 300);
     api.zoom(Math.max(0.1, scale), 300);
   }
+  function selectPerson(value: string | null) {
+    const id = value === null ? null : Number(value);
+    setSelectedId(id);
+    setFocus(null);
+    setHovered(null);
+    fit(id ?? undefined);
+  }
+
   function zoom(factor: number) {
     const api = graph.current;
     if (api) api.zoom(Math.max(0.1, Math.min(10, api.zoom() * factor)), 180);
@@ -112,7 +132,7 @@ export function ContactGraph({
       new Map([
         [selfId, "Я"] as const,
         ...contacts.map(
-          (c) => [c.id, [c.name, c.secondName, c.lastName].filter(Boolean).join(" ")] as const,
+          (c) => [c.id, contactName(c)] as const,
         ),
       ]),
     [contacts, selfId],
@@ -129,15 +149,15 @@ export function ContactGraph({
 
   useEffect(() => {
     const api = graph.current;
-    api?.d3Force("link")?.distance(86);
-    api?.d3Force("charge")?.strength(-145);
+    api?.d3Force("link")?.distance(125);
+    api?.d3Force("charge")?.strength(-280);
     needsFit.current = true;
     api?.d3ReheatSimulation();
   }, [graphData]);
 
   const paint = useMemo(
-    () => graphPaint(dark, selfId, graphData.neighbors, focus, hovered),
-    [dark, selfId, graphData, focus, hovered],
+    () => graphPaint(dark, selfId, graphData.neighbors, focus ?? selected?.id ?? null, hovered),
+    [dark, selfId, graphData, focus, selected, hovered],
   );
 
   return (
@@ -156,6 +176,43 @@ export function ContactGraph({
         </Group>
       </Group>
       <Group justify="space-between" mb="md">
+        <Select
+          aria-label="Поиск человека на графе"
+          placeholder="Найти по ФИО, телефону или почте"
+          flex="1 1 17rem"
+          miw={0}
+          maw="26rem"
+          searchable
+          clearable
+          selectFirstOptionOnChange
+          leftSection={<MagnifyingGlassIcon size={18} />}
+          nothingFoundMessage="Контакты не найдены"
+          data={contacts.map((contact) => ({
+            value: String(contact.id),
+            label: contactName(contact),
+          }))}
+          filter={({ search, options }) => {
+            const query = search.trim().toLocaleLowerCase();
+            return options.filter((option) => {
+              if (!("value" in option)) return false;
+              const contact = contactsById.get(Number(option.value));
+              return contact && matchesContact(contact, query);
+            });
+          }}
+          renderOption={({ option }) => {
+            const person = contactsById.get(Number(option.value));
+            return (
+              <Box style={{ overflowWrap: "anywhere" }}>
+                {option.label}
+                <Box fz="xs" c="dimmed">
+                  {person?.contactMethods.map((method) => method.value).join(" · ")}
+                </Box>
+              </Box>
+            );
+          }}
+          value={selected ? String(selected.id) : null}
+          onChange={selectPerson}
+        />
         <Switch
           label="Показать связи с категориями"
           checked={showCategories}
@@ -173,7 +230,7 @@ export function ContactGraph({
             </ActionIcon>
           </Tooltip>
           <Tooltip label="Показать весь граф">
-            <ActionIcon variant="default" size="lg" aria-label="Показать весь граф" onClick={fit}>
+            <ActionIcon variant="default" size="lg" aria-label="Показать весь граф" onClick={() => selectPerson(null)}>
               <CornersOutIcon size={18} />
             </ActionIcon>
           </Tooltip>
@@ -203,7 +260,11 @@ export function ContactGraph({
         style={{
           overflow: "hidden",
           borderRadius: "var(--mantine-radius-md)",
-          background: dark ? "#17181f" : "#fafaff",
+          backgroundColor: dark ? "#17181f" : "#fafaff",
+          backgroundImage: dark
+            ? "radial-gradient(#393b49 1px, transparent 1px)"
+            : "radial-gradient(#e0e1ed 1px, transparent 1px)",
+          backgroundSize: "22px 22px",
         }}
       >
         <ForceGraph2D<Vertex, Edge>
@@ -216,7 +277,7 @@ export function ContactGraph({
           onEngineStop={() => {
             if (needsFit.current) {
               needsFit.current = false;
-              fit();
+              fit(selected?.id);
             }
           }}
           onNodeHover={(node) => setFocus(node?.id ?? null)}
@@ -224,7 +285,7 @@ export function ContactGraph({
           linkCanvasObjectMode={() => "after"}
           graphData={graphData}
           onNodeClick={(node) => {
-            const person = contacts.find((c) => c.id === node.id);
+            const person = contactsById.get(Number(node.id));
             if (person) onView(person);
           }}
           width={width}

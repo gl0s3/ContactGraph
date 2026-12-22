@@ -6,6 +6,7 @@ export interface Vertex {
   label: string;
   colors: string[];
   detail?: string;
+  initials?: string;
 }
 
 export interface Edge {
@@ -42,6 +43,10 @@ export function buildGraph(
     nodes.push({
       id: contact.id,
       label: people.get(contact.id)!,
+      initials: [contact.lastName, contact.name]
+        .map((part) => part?.trim()[0] ?? "")
+        .join("")
+        .toLocaleUpperCase(),
       detail: [
         people.get(contact.id),
         ...contact.categories.map((cat) => cat.name),

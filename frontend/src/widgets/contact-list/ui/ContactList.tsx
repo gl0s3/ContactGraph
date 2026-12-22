@@ -13,7 +13,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import type { Contact } from "@/entities/contact";
+import { matchesContact, type Contact } from "@/entities/contact";
 import { ContactCard, ContactTableRow } from "./ContactCard";
 
 interface ContactListProps {
@@ -42,24 +42,11 @@ export function ContactList({
     contacts.flatMap((c) => c.categories.map((cat) => [String(cat.id), cat.name] as const)),
   );
   const query = search.trim().toLocaleLowerCase();
-  const phoneQuery = /^[+\d\s()-]+$/.test(query) ? query.replace(/\D/g, "") : "";
   const visibleContacts = contacts.filter(
     (contact) =>
       (!options.has(category ?? "") ||
         contact.categories.some((cat) => String(cat.id) === category)) &&
-      ([
-        [contact.name, contact.secondName, contact.lastName].filter(Boolean).join(" "),
-        contact.address,
-        ...contact.contactMethods.map((m) => m.value),
-      ].some((value) => value?.toLocaleLowerCase().includes(query)) ||
-        Boolean(
-          phoneQuery &&
-          contact.contactMethods.some(
-            (m) =>
-              m.type.name.toLowerCase() === "phone" &&
-              m.value.replace(/\D/g, "").includes(phoneQuery),
-          ),
-        )),
+      (matchesContact(contact, query) || contact.address?.toLocaleLowerCase().includes(query)),
   );
 
   return (
@@ -125,8 +112,8 @@ export function ContactList({
       ) : visibleContacts.length === 0 ? (
         <Text c="dimmed">{query || category ? "Контакты не найдены." : "Контактов пока нет."}</Text>
       ) : view === "table" ? (
-        <Table.ScrollContainer minWidth={760}>
-          <Table striped highlightOnHover layout="fixed" style={{ overflowWrap: "anywhere" }}>
+        <Table.ScrollContainer minWidth={760} maxHeight="65vh" type="native">
+          <Table stickyHeader striped highlightOnHover layout="fixed" style={{ overflowWrap: "anywhere" }}>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>ФИО</Table.Th>

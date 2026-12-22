@@ -24,6 +24,14 @@ export function TypeManager({
   const [unique, setUnique] = useState(false);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
+  const [touched, setTouched] = useState(false);
+  const duplicate = types.items.some((item) => item.name.toLowerCase() === name.trim().toLowerCase());
+  function validateName() {
+    if (!name.trim()) return "Введите название";
+    if (name.length > SHORT_TEXT_LIMIT) return SHORT_TEXT_ERROR;
+    if (duplicate) return "Такой тип уже существует";
+  }
+  const nameError = validateName();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   function label(item: NamedType) {
@@ -58,14 +66,7 @@ export function TypeManager({
         playActionEffect("delete");
         onRemove?.(item.id);
       } else {
-        if (name.length > SHORT_TEXT_LIMIT) {
-          setError(SHORT_TEXT_ERROR);
-          return;
-        }
-        if (types.items.some((item) => item.name.toLowerCase() === name.trim().toLowerCase())) {
-          setError("Тип с таким названием уже существует");
-          return;
-        }
+        if (nameError) return;
         const { data } = await api.post<NamedType>(path, {
           name: name.trim(),
           ...(isMethod ? { isUnique: unique } : {}),
@@ -90,6 +91,7 @@ export function TypeManager({
         onClick={() => {
           setError("");
           setName("");
+          setTouched(false);
           setUnique(false);
           setOpen(true);
         }}
@@ -104,7 +106,7 @@ export function TypeManager({
         }}
         centered
       >
-        <Stack>
+        <Stack className="live-validation">
           {(error || types.error) && (
             <Alert role="alert" color="red">
               {error || types.error}
@@ -145,7 +147,13 @@ export function TypeManager({
             label="Название нового типа"
             maxLength={SHORT_TEXT_LIMIT}
             value={name}
-            onChange={(e) => setName(e.currentTarget.value)}
+            error={touched && nameError}
+            onBlur={() => setTouched(true)}
+            onChange={(e) => {
+              setTouched(true);
+              setError("");
+              setName(e.currentTarget.value);
+            }}
           />
           {isMethod && (
             <Switch
@@ -154,7 +162,7 @@ export function TypeManager({
               onChange={(e) => setUnique(e.currentTarget.checked)}
             />
           )}
-          <Button disabled={busy || !name.trim()} onClick={() => void change()}>
+          <Button disabled={busy || !!nameError} onClick={() => void change()}>
             Создать тип
           </Button>
         </Stack>
