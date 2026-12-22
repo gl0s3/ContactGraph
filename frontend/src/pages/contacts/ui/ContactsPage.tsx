@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Affix, Notification, Alert, Modal, Button, Box, Group } from "@mantine/core";
 import { fetchCategories, type CategoryType } from "@/entities/category";
 import type { User } from "@/entities/session";
-import { AccountMenu } from "@/widgets/account-menu";
 import { contactName } from "@/entities/contact";
 import { ContactForm } from "@/features/contact-form";
 import { ContactCard, ContactList } from "@/widgets/contact-list";
@@ -43,6 +42,7 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
   const methods = useTypes("/contact-method-types");
   const dates = useTypes("/important-date-types");
   const editing = page.editingId !== null;
+
   return (
     <Box component="main" className="contacts-main" mih="100dvh">
       {page.created && (
@@ -73,16 +73,18 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
         </Affix>
       )}
       <Box className="contacts-content" w={pageWidth} mx="auto">
-        <Group justify="flex-end" wrap="nowrap" gap="md" mb="lg">
+        <Group justify="flex-end" wrap="nowrap" gap="md" mb="sm">
           <ThemeSwitcher
+            user={user}
+            onSignOut={onSignOut}
             onContactsChanged={async () => {
               methods.reload();
               dates.reload();
               await Promise.all([loadCategories(), page.loadContacts()]);
             }}
           />
-          <AccountMenu user={user} onSignOut={onSignOut} />
         </Group>
+
         {categoryStatus === "error" && (
           <Alert color="red" role="alert" mb="md">
             Не удалось загрузить категории.{" "}
@@ -91,6 +93,7 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
             </Button>
           </Alert>
         )}
+
         {page.formOpen && (
           <Modal
             opened
@@ -124,6 +127,7 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
             />
           </Modal>
         )}
+
         <Modal opened={!!selected} title="Карточка контакта" onClose={() => setSelectedId(null)}>
           {selected && (
             <ContactCard
