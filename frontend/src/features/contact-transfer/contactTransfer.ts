@@ -6,7 +6,7 @@ import {
   type ContactFormValues,
 } from "@/entities/contact";
 import { type NamedType, type Path } from "@/features/type-management/useTypes";
-import { validateMethod } from "@/features/contact-form/model/validateMethod";
+import { validateDate, validateMethod } from "@/features/contact-form/model/validateMethod";
 import { normalizePhone } from "@/features/contact-form/model/phone";
 import { SHORT_TEXT_LIMIT } from "@/shared/model/limits";
 import { api } from "@/shared/api";
@@ -96,15 +96,8 @@ function readDetail(value: unknown, isDate: boolean): PortableDetail {
   let detail = string(item.value, "значение", SHORT_TEXT_LIMIT, true);
   const kind = isDate ? "date" : type.toLowerCase();
   if (kind === "phone") detail = normalizePhone(detail) ?? detail;
-  const issue = validateMethod(kind, detail);
+  const issue = isDate ? validateDate(detail) : validateMethod(kind, detail);
   if (issue) throw new Error(issue);
-  if (
-    isDate &&
-    (!/^\d{4}-\d{2}-\d{2}$/.test(detail) ||
-      !Number.isFinite(Date.parse(detail)) ||
-      new Date(detail).toISOString().slice(0, 10) !== detail)
-  )
-    throw new Error("Некорректная дата");
   if (item.isUnique !== undefined && typeof item.isUnique !== "boolean") {
     throw new Error("Некорректный признак уникального способа связи");
   }

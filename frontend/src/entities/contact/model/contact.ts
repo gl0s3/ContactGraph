@@ -82,3 +82,17 @@ export function methodLabel(name: string) {
 export function telegramUsername(value: string) {
   return /^(?:@|(?:https?:\/\/)?t\.me\/)?([a-z][a-z0-9_]{3,30}[a-z0-9])$/i.exec(value.trim())?.[1];
 }
+
+export function contactName(contact: Contact) {
+  return [contact.lastName, contact.name, contact.secondName].filter(Boolean).join(" ");
+}
+
+export function matchesContact(contact: Contact, query: string) {
+  const name = contactName(contact).toLocaleLowerCase();
+  if (query.split(/\s+/).every((part) => name.includes(part))) return true;
+  const digits = /^[+\d\s()-]+$/.test(query) ? query.replace(/\D/g, "") : "";
+  return contact.contactMethods.some(({ type, value }) =>
+    value.toLocaleLowerCase().includes(query) ||
+    (!!digits && type.name.toLowerCase() === "phone" && value.replace(/\D/g, "").includes(digits)),
+  );
+}

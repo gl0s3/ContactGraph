@@ -13,7 +13,7 @@ import {
   Table,
   Text,
 } from "@mantine/core";
-import { telegramUsername, methodLabel, type Contact } from "@/entities/contact";
+import { contactName, telegramUsername, methodLabel, type Contact } from "@/entities/contact";
 
 interface Props {
   contact: Contact;
@@ -53,10 +53,6 @@ export function ContactCard({ contact, onView, onEdit, onDelete }: Props) {
       </Stack>
     </Card>
   );
-}
-
-function contactName(contact: Contact) {
-  return [contact.name, contact.secondName, contact.lastName].filter(Boolean).join(" ");
 }
 
 function ContactActions({ contact, onView, onEdit, onDelete }: Props) {

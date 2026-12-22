@@ -5,6 +5,7 @@ import { Affix, Notification, Alert, Modal, Button, Box, Group } from "@mantine/
 import { fetchCategories, type CategoryType } from "@/entities/category";
 import type { User } from "@/entities/session";
 import { AccountMenu } from "@/widgets/account-menu";
+import { contactName } from "@/entities/contact";
 import { ContactForm } from "@/features/contact-form";
 import { ContactCard, ContactList } from "@/widgets/contact-list";
 import { ContactGraph } from "@/widgets/contact-graph";
@@ -56,7 +57,7 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
             style={{ overflowWrap: "anywhere" }}
             onClose={() => page.setCreated(null)}
           >
-            {page.created.name} {page.created.lastName}
+            {contactName(page.created)}
             <Button
               ml="xs"
               size="compact-xs"
@@ -109,7 +110,8 @@ export function ContactsPage({ user, onSignOut }: { user: User; onSignOut: () =>
               }}
               initialValues={page.formValues}
               categories={categories}
-              isEditing={editing}
+              editingId={page.editingId}
+              contacts={page.contacts}
               saving={page.saving}
               categoriesReady={categoryStatus === "ready"}
               onCategoryCreated={(category) =>

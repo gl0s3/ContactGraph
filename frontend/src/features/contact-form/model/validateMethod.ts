@@ -8,7 +8,7 @@ const checkEmail = isEmail(emailError);
 
 export function validateMethod(kind: string | undefined, value: string): string | undefined {
   if (!value.trim()) return "Укажите значение";
-  if (kind !== "date" && value.length > SHORT_TEXT_LIMIT) return SHORT_TEXT_ERROR;
+  if (value.length > SHORT_TEXT_LIMIT) return SHORT_TEXT_ERROR;
   if (kind === "telegram" && (value !== value.trim() || !telegramUsername(value)))
     return "Имя Telegram от 5 до 32 символов";
   if (kind === "phone" && !normalizePhone(value)) return "Введите корректный номер телефона";
@@ -28,4 +28,13 @@ export function validateMethod(kind: string | undefined, value: string): string 
     )
       return emailError;
   }
+}
+
+export function validateDate(value: string) {
+  if (!value) return "Укажите дату";
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+    !Number.isFinite(Date.parse(value)) ||
+    new Date(value).toISOString().slice(0, 10) !== value
+  ) return "Некорректная дата";
 }

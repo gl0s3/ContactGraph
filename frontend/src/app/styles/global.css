@@ -30,11 +30,12 @@
 }
 
 [data-contact-form] .detail-row .mantine-InputWrapper-root,
+.live-validation .mantine-InputWrapper-root,
 .auth-page form .mantine-InputWrapper-root {
   --validation-space: 2.25rem;
 }
 
-:is([data-contact-form], .auth-page form) .mantine-InputWrapper-root {
+:is([data-contact-form], .auth-page form, .live-validation) .mantine-InputWrapper-root {
   &:not(:has(> .mantine-InputWrapper-error)) {
     padding-bottom: var(--validation-space);
   }

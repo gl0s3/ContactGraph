@@ -1,5 +1,5 @@
 import { SHORT_TEXT_LIMIT, SHORT_TEXT_ERROR } from "@/shared/model/limits";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Alert,
   Button,
@@ -17,9 +17,9 @@ import { TypeManager } from "@/features/type-management/TypeManager";
 import type { useTypes } from "@/features/type-management/useTypes";
 import { useForm } from "@mantine/form";
 import { MethodField } from "./MethodField";
-import { validateMethod } from "../model/validateMethod";
+import { validateDate, validateMethod } from "../model/validateMethod";
 import { createCategory, randomCategoryColor, type CategoryType } from "@/entities/category";
-import { methodLabel, type ContactFormValues } from "@/entities/contact";
+import { methodLabel, telegramUsername, type Contact, type ContactFormValues } from "@/entities/contact";
 import { normalizePhone } from "../model/phone";
 
 interface ContactFormProps {
@@ -31,10 +31,18 @@ interface ContactFormProps {
   categoriesReady: boolean;
   onCategoriesChanged: () => Promise<void>;
   onCategoryCreated: (category: CategoryType) => void;
-  isEditing: boolean;
+  editingId: number | null;
+  contacts: Contact[];
   saving: boolean;
   onSubmit: (values: ContactFormValues) => Promise<void>;
   onCancel: () => void;
+}
+
+function methodKey(typeId: string, kind: string | undefined, value: string) {
+  let normalized = value.trim();
+  if (kind === "telegram") normalized = telegramUsername(value) ?? normalized;
+  if (kind === "phone") normalized = normalizePhone(value) ?? normalized;
+  return typeId + "/" + normalized.toLowerCase();
 }
 
 export function ContactForm({
@@ -46,7 +54,8 @@ export function ContactForm({
   categoriesReady,
   onCategoriesChanged,
   onCategoryCreated,
-  isEditing,
+  editingId,
+  contacts,
   saving,
   onSubmit,
   onCancel,
@@ -54,13 +63,32 @@ export function ContactForm({
   const methodNames = new Map(
     methods.items.map((type) => [String(type.id), type.name.toLowerCase()]),
   );
+  const usedMethods = useMemo(() => {
+    const unique = new Set(methods.items.filter((type) => type.isUnique).map((type) => type.id));
+    const keys = new Set<string>();
+    for (const contact of contacts) {
+      if (contact.id === editingId) continue;
+      for (const method of contact.contactMethods) {
+        if (unique.has(method.typeId)) {
+          keys.add(methodKey(String(method.typeId), method.type.name.toLowerCase(), method.value));
+        }
+      }
+    }
+    return keys;
+  }, [contacts, editingId, methods.items]);
+
   const form = useForm<ContactFormValues>({
     initialValues,
-    mode: "uncontrolled",
+    validateInputOnChange: true,
+    validateInputOnBlur: true,
     validate: (values) => {
       const errors: Record<string, string> = {};
       if (!values.name.trim()) errors.name = "Введите имя";
+      if (values.address.length > 512) errors.address = "Не более 512 символов";
+      if (values.notes.length > 4000) errors.notes = "Не более 4000 символов";
       for (const field of ["name", "lastName", "secondName"] as const) {
+        if (values[field].trim() && !/\p{L}/u.test(values[field]))
+          errors[field] = "Укажите хотя бы одну букву";
         if (values[field].length > SHORT_TEXT_LIMIT) errors[field] = SHORT_TEXT_ERROR;
       }
       for (const field of ["contactMethods", "importantDates"] as const) {
@@ -68,9 +96,16 @@ export function ContactForm({
           const path = `${field}.${index}`;
           if (field === "importantDates" && row.notes.length > SHORT_TEXT_LIMIT)
             errors[`${path}.notes`] = SHORT_TEXT_ERROR;
-          if (!row.typeId) errors[`${path}.typeId`] = "Выберите тип";
-          const kind = field === "contactMethods" ? methodNames.get(row.typeId) : "date";
-          const issue = validateMethod(kind, row.value);
+          const types = field === "importantDates" ? dates : methods;
+          if (!types.items.some((type) => String(type.id) === row.typeId))
+            errors[`${path}.typeId`] = "Выберите тип";
+          const kind = methodNames.get(row.typeId);
+          let issue = field === "importantDates"
+            ? validateDate(row.value)
+            : validateMethod(kind, row.value);
+          if (!issue && field === "contactMethods" && usedMethods.has(methodKey(row.typeId, kind, row.value))) {
+            issue = "Уже используется другим контактом";
+          }
           if (issue) errors[`${path}.value`] = issue;
         });
       }
@@ -81,7 +116,7 @@ export function ContactForm({
   const [categorySearch, setCategorySearch] = useState("");
   const [categoryError, setCategoryError] = useState("");
   const name = categorySearch.trim();
-  const selectedDrafts = form.useWatchValue("categoryIds").filter((id) => id.startsWith("new:"));
+  const selectedDrafts = form.values.categoryIds.filter((id) => id.startsWith("new:"));
   const canCreate =
     categoriesReady &&
     name &&
@@ -160,9 +195,15 @@ export function ContactForm({
             {categoryError}
           </Alert>
         )}
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
           <TextInput
             data-autofocus
+            label="Фамилия"
+            maxLength={SHORT_TEXT_LIMIT}
+            autoComplete="family-name"
+            {...form.getInputProps("lastName")}
+          />
+          <TextInput
             label="Имя"
             maxLength={SHORT_TEXT_LIMIT}
             autoComplete="given-name"
@@ -171,34 +212,30 @@ export function ContactForm({
             {...form.getInputProps("name")}
           />
           <TextInput
-            label="Фамилия"
-            maxLength={SHORT_TEXT_LIMIT}
-            autoComplete="family-name"
-            {...form.getInputProps("lastName")}
-          />
-          <MultiSelect
-            comboboxProps={{ keepMounted: false }}
-            key={form.key("categoryIds")}
-            label="Категории"
-            data={categoryOptions}
-            placeholder="Выбери или создай категорию"
-            searchValue={categorySearch}
-            onSearchChange={setCategorySearch}
-            maxLength={SHORT_TEXT_LIMIT}
-            disabled={form.submitting || saving}
-            searchable
-            clearable
-            nothingFoundMessage={
-              name.length > SHORT_TEXT_LIMIT ? SHORT_TEXT_ERROR : "Категории не найдены"
-            }
-            {...form.getInputProps("categoryIds")}
-          />
-          <TextInput
             label="Отчество"
             maxLength={SHORT_TEXT_LIMIT}
             autoComplete="additional-name"
             {...form.getInputProps("secondName")}
           />
+        </SimpleGrid>
+        <MultiSelect
+          comboboxProps={{ keepMounted: false }}
+          key={form.key("categoryIds")}
+          label="Категории"
+          data={categoryOptions}
+          placeholder="Выбери или создай категорию"
+          searchValue={categorySearch}
+          onSearchChange={setCategorySearch}
+          maxLength={SHORT_TEXT_LIMIT}
+          disabled={form.submitting || saving}
+          searchable
+          clearable
+          nothingFoundMessage={
+            name.length > SHORT_TEXT_LIMIT ? SHORT_TEXT_ERROR : "Категории не найдены"
+          }
+          {...form.getInputProps("categoryIds")}
+        />
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <Textarea rows={3} resize="none" label="Адрес" {...form.getInputProps("address")} />
           <Textarea rows={3} resize="none" label="Заметки" {...form.getInputProps("notes")} />
         </SimpleGrid>
@@ -237,16 +274,19 @@ export function ContactForm({
                         label: isDate ? t.name : methodLabel(t.name),
                       }))}
                       searchable
+                      required
+                      clearable
                       {...form.getInputProps(`${field}.${i}.typeId`)}
                       onChange={(id) => {
                         form.setFieldValue(`${field}.${i}.typeId`, id ?? "");
-                        form.clearFieldError(`${field}.${i}.value`);
+                        form.validateField(`${field}.${i}.value`);
                       }}
                     />
                     {isDate ? (
                       <TextInput
                         label="Дата"
                         type="date"
+                        required
                         {...form.getInputProps(`importantDates.${i}.value`)}
                       />
                     ) : (
@@ -273,7 +313,7 @@ export function ContactForm({
               <Group>
                 <Button
                   variant="light"
-                  disabled={!isDate && !methods.items.length}
+                  disabled={form.values[field].length >= 50 || (!isDate && !methods.items.length)}
                   onClick={() =>
                     form.insertListItem(field, {
                       typeId: isDate
@@ -300,7 +340,7 @@ export function ContactForm({
         )}
         <Group mt="md">
           <Button type="submit" disabled={saving || form.submitting}>
-            {saving || form.submitting ? "Сохранение..." : isEditing ? "Сохранить" : "Добавить"}
+            {saving || form.submitting ? "Сохранение..." : editingId !== null ? "Сохранить" : "Добавить"}
           </Button>
 
           <Button

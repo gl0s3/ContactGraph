@@ -22,9 +22,14 @@ export function CategoryManager({ categories, onChanged, opened, onClose }: Cate
   const [error, setError] = useState("");
   const form = useForm({
     initialValues: emptyCategory,
+    validateInputOnChange: true,
+    validateInputOnBlur: true,
     validate: {
       name: (value) => {
         if (!value.trim()) return "Введите название";
+        if (categories.some((category) =>
+          category.id !== editing?.id && category.name.toLowerCase() === value.trim().toLowerCase()
+        )) return "Категория уже существует";
         return value.length > SHORT_TEXT_LIMIT ? SHORT_TEXT_ERROR : null;
       },
       color: (value) => (/^#[0-9a-f]{6}$/i.test(value) ? null : "Введите цвет в формате #RRGGBB"),
@@ -103,7 +108,7 @@ export function CategoryManager({ categories, onChanged, opened, onClose }: Cate
               {error}
             </Alert>
           )}
-          <form
+          <form className="live-validation" noValidate
             onSubmit={form.onSubmit((values) => mutate(() => saveCategory(values, editing?.id)))}
           >
             <Stack gap="sm">
