@@ -1,0 +1,45 @@
+.example {
+  min-width: 0;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.example summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.file {
+  --border: light-dark(#d1d9e0, #3d444d);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: light-dark(#f6f8fa, #151b23);
+  color: light-dark(#1f2328, #f0f6fc);
+  overflow: hidden;
+}
+
+.file pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+  background: light-dark(#fff, #0d1117);
+  font: 12px/1.7 var(--mantine-font-family-monospace);
+  counter-reset: row;
+}
+
+.line::before {
+  counter-increment: row;
+  content: counter(row);
+  display: inline-block;
+  margin-right: 16px;
+  color: light-dark(#59636e, #9198a1);
+  user-select: none;
+}
+
+.key {
+  color: light-dark(#0550ae, #79c0ff);
+}
+
+.value {
+  color: light-dark(#0a3069, #a5d6ff);
+}

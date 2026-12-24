@@ -1,3 +1,4 @@
+import { createResolver, type Ask } from "./importConflicts";
 import { createCategory, fetchCategories } from "@/entities/category";
 import {
   createContact,
@@ -18,7 +19,7 @@ interface PortableDetail {
   isUnique?: boolean;
 }
 
-interface PortableContact {
+export interface PortableContact {
   name: string;
   secondName: string;
   lastName: string;
@@ -190,6 +191,7 @@ export interface ImportResult {
 export async function importContacts(
   contacts: PortableContact[],
   onProgress: (done: number) => void,
+  ask: Ask,
 ): Promise<ImportResult> {
   const [existing, categories, methods, dates] = await Promise.all([
     fetchContacts(),
@@ -213,8 +215,14 @@ export async function importContacts(
     return String(data.id);
   }
 
-  for (const [index, contact] of contacts.entries()) {
+  const resolve = createResolver(ask);
+  for (const [index, source] of contacts.entries()) {
     try {
+      const contact = await resolve(source, index, categories, methods, dates);
+      if (!contact) {
+        result.skipped++;
+        continue;
+      }
       const key = signature(contact);
       if (seen.has(key)) {
         result.skipped++;
@@ -263,7 +271,7 @@ export async function importContacts(
       result.created++;
     } catch (error) {
       result.errors.push(
-        `№${index + 1} (${contact.name}): ${error instanceof Error ? error.message : "не удалось импортировать"}`,
+        `№${index + 1} (${source.name}): ${error instanceof Error ? error.message : "не удалось импортировать"}`,
       );
     } finally {
       onProgress(index + 1);

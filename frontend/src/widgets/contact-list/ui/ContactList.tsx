@@ -1,4 +1,5 @@
 import { MagnifyingGlassIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react";
+import { useMediaQuery } from "@mantine/hooks";
 import { useState } from "react";
 import {
   Group,
@@ -35,6 +36,7 @@ export function ContactList({
   onEdit,
   onDelete,
 }: ContactListProps) {
+  const cardsOnly = useMediaQuery("(max-width: 768px)", undefined, { getInitialValueInEffect: false });
   const [view, setView] = useState("cards");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -60,15 +62,17 @@ export function ContactList({
             {visibleContacts.length} / {contacts.length}
           </Badge>
         </Group>
-        <SegmentedControl
-          aria-label="Вид списка контактов"
-          value={view}
-          onChange={setView}
-          data={[
-            { value: "cards", label: "Карточки" },
-            { value: "table", label: "Таблица" },
-          ]}
-        />
+        {!cardsOnly && (
+          <SegmentedControl
+            aria-label="Вид списка контактов"
+            value={view}
+            onChange={setView}
+            data={[
+              { value: "cards", label: "Карточки" },
+              { value: "table", label: "Таблица" },
+            ]}
+          />
+        )}
       </Group>
 
       {error && (
@@ -111,7 +115,7 @@ export function ContactList({
         <Text c="dimmed">Загрузка контактов...</Text>
       ) : visibleContacts.length === 0 ? (
         <Text c="dimmed">{query || category ? "Контакты не найдены." : "Контактов пока нет."}</Text>
-      ) : view === "table" ? (
+      ) : !cardsOnly && view === "table" ? (
         <Table.ScrollContainer minWidth={760} maxHeight="65vh" type="native">
           <Table stickyHeader striped highlightOnHover layout="fixed" style={{ overflowWrap: "anywhere" }}>
             <Table.Thead>
