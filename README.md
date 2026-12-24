@@ -1,42 +1,77 @@
-# ContactGraph
+<div align="center">
+  <img src="frontend/public/favicon.svg" alt="ContactGraph" width="88">
+  <h1>ContactGraph</h1>
+  <p>Интерактивная книга контактов с визуализацией связей между людьми.</p>
+  <p>
+    <a href="https://contact-graph.duckdns.org"><strong>Открыть приложение</strong></a>
+    ·
+    <a href="#быстрый-запуск">Установка</a>
+    ·
+    <a href="#rest-api">API</a>
+  </p>
+  <p>
+    <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white">
+    <img alt="React" src="https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB">
+    <img alt="Vite" src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white">
+    <img alt="Mantine" src="https://img.shields.io/badge/Mantine-339AF0?style=flat-square&logo=mantine&logoColor=white">
+    <img alt="Express" src="https://img.shields.io/badge/Express-222222?style=flat-square&logo=express&logoColor=white">
+    <img alt="Prisma" src="https://img.shields.io/badge/Prisma-2D3748?style=flat-square&logo=prisma&logoColor=white">
+    <img alt="SQLite" src="https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white">
+    <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white">
+  </p>
+  <p>
+    <img alt="Contributors" src="https://img.shields.io/github/contributors/gl0s3/ContactGraph?style=flat-square">
+    <img alt="Last commit" src="https://img.shields.io/github/last-commit/gl0s3/ContactGraph?style=flat-square">
+  </p>
+</div>
 
-ContactGraph — веб-приложение для управления контактами и визуализации связей между людьми в виде интерактивного графа.
+## О проекте
 
-Командный учебный проект студентов ИТМО.
+ContactGraph объединяет адресную книгу и интерактивный граф, позволяя хранить контакты, группировать их по категориям и видеть отношения между людьми.
 
-**[Открыть приложение](https://contact-graph.duckdns.org)**
 
 ## Функциональность
 
-- Регистрация, авторизация и управление аккаунтом.
-- Создание, редактирование, удаление и поиск контактов.
-- Управление категориями контактов.
-- Добавление нескольких способов связи и важных дат.
-- Поддержка Telegram с переходом в профиль пользователя.
-- Валидация и проверка уникальности контактных данных.
-- Создание, редактирование и удаление отношений между контактами.
-- Интерактивный граф с отображением категорий и связей.
-- Адаптивный интерфейс.
-- Светлая и тёмная темы.
-- Защищённая авторизация и изоляция данных пользователей.
+- Регистрация, вход, выход и удаление аккаунта.
+- Персональная книга контактов с поиском, фильтрацией и редактированием.
+- Настраиваемые категории, способы связи и важные даты.
+- Создание, редактирование и удаление связей между контактами.
+- Интерактивный граф с масштабированием, перетаскиванием узлов и открытием карточки контакта.
+- Поиск человека на графе и настройка его высоты.
+- Импорт и экспорт контактов в формате JSON.
+- Светлая и тёмная темы, настройки оформления.
 
 ## Технологический стек
 
-| Frontend | Backend | Инструменты |
-|---|---|---|
-| React | Node.js | Git / GitHub |
-| TypeScript | TypeScript | Jira |
-| Vite | Express | Docker |
-| Mantine | Prisma | Docker Compose |
-| Axios | SQLite | Caddy |
-| React Force Graph | JWT | ESLint |
-| Phosphor Icons | REST API | Prettier |
+| Frontend | Backend | Инфраструктура |
+| --- | --- | --- |
+| React, TypeScript | Node.js, TypeScript | Docker, Docker Compose |
+| Vite, Mantine | Express, REST API | Caddy, HTTPS |
+| Axios, Phosphor Icons | Prisma, SQLite, JWT | Git, GitHub, Jira |
+| react-force-graph-2d | Node.js Test Runner | ESLint, Prettier |
+
+
+## Архитектура
+
+```mermaid
+flowchart LR
+    Browser["Браузер"]
+    Frontend["React + Mantine"]
+    Backend["Express REST API"]
+    Database[("SQLite")]
+
+    Browser --> Frontend
+    Frontend <-->|HTTP /api| Backend
+    Backend <-->|Prisma| Database
+```
+
+Клиентская часть организована по принципам Feature-Sliced Design. Backend отвечает за бизнес-логику, авторизацию, проверку данных и работу с SQLite. В production Caddy обслуживает frontend и проксирует запросы к API.
 
 ## Структура проекта
 
 ```text
 ContactGraph/
-├── frontend/                  # Клиентская часть
+├── frontend/
 │   ├── public/
 │   └── src/
 │       ├── app/
@@ -45,471 +80,171 @@ ContactGraph/
 │       ├── features/
 │       ├── entities/
 │       └── shared/
-├── backend/                   # Серверная часть
+├── backend/
 │   ├── src/
 │   ├── prisma/
 │   ├── migrations/
 │   └── test/
-├── compose.yaml               # Docker для разработки
-├── compose.production.yaml    # Docker для production
+├── compose.yaml
+├── compose.production.yaml
 ├── package.json
 └── README.md
 ```
 
-## Установка и запуск через Docker
+## Быстрый запуск
 
-Docker — рекомендуемый способ запуска ContactGraph. Он обеспечивает одинаковое окружение для всех разработчиков независимо от операционной системы.
+Рекомендуемый способ запуска — [Docker](https://docs.docker.com/get-docker/) с Docker Compose. Также понадобится Git.
 
-При использовании Docker не требуется отдельно устанавливать Node.js, npm, Prisma и SQLite.
-
-### 1. Установка Docker
-
-#### Arch Linux
-
-```bash
-sudo pacman -Syu docker docker-compose docker-buildx git
-sudo systemctl enable --now docker
-```
-
-#### Ubuntu
-
-Установите Docker из [официального APT-репозитория](https://docs.docker.com/engine/install/ubuntu/).
-
-```bash
-sudo apt update
-sudo apt install -y ca-certificates curl git
-sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-sudo chmod a+r /etc/apt/keyrings/docker.asc
-```
-
-Добавьте репозиторий Docker:
-
-```bash
-sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
-Types: deb
-URIs: https://download.docker.com/linux/ubuntu
-Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
-Components: stable
-Architectures: $(dpkg --print-architecture)
-Signed-By: /etc/apt/keyrings/docker.asc
-EOF
-```
-
-Установите Docker Engine, Compose и Buildx:
-
-```bash
-sudo apt update
-sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-sudo systemctl enable --now docker
-```
-
-Если Docker уже установлен из другого источника, сначала проверьте наличие конфликтующих пакетов по официальной инструкции.
-
-#### Настройка прав доступа на Linux
-
-Для запуска Docker без `sudo` выполните:
-
-```bash
-sudo groupadd -f docker
-sudo usermod -aG docker "$USER"
-newgrp docker
-```
-
-Выйдите из пользовательского сеанса и войдите обратно либо перезагрузите компьютер, чтобы изменения применились ко всем приложениям.
-
-> [!WARNING]
-> Группа `docker` предоставляет привилегии уровня root. Не изменяйте права Docker-сокета через `chmod 777`.
-
-### 2. Проверка установки
-
-```bash
-docker --version
-docker compose version
-docker info
-docker run --rm hello-world
-```
-
-Если все команды выполняются без ошибок, Docker готов к работе.
-
-### 3. Клонирование репозитория
-
-Для клонирования потребуется [Git](https://git-scm.com/downloads).
+### 1. Клонирование
 
 ```bash
 git clone https://github.com/gl0s3/ContactGraph.git
 cd ContactGraph
 ```
 
-Все последующие команды выполняются из корневой директории проекта.
-
-### 4. Настройка окружения
-
-Скопируйте `backend/.env.example` в `backend/.env`.
+### 2. Настройка окружения
 
 ```bash
 cp backend/.env.example backend/.env
-```
-
-Сгенерируйте JWT-секрет:
-
-```bash
 docker run --rm node:24-bookworm-slim node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Запишите полученное значение в файл `backend/.env`:
+Запишите сгенерированный секрет в `backend/.env`:
 
 ```dotenv
 JWT_SECRET=your_generated_secret
 ```
 
-Секрет должен занимать не менее 32 байт.
+Не публикуйте секрет и файл `.env` в репозитории.
 
-> [!IMPORTANT]
-> Каждый разработчик использует собственный JWT-секрет. Не публикуйте файл `.env` в репозитории.
-
-### 5. Сборка и запуск
-
-Проверьте конфигурацию Docker Compose:
-
-```bash
-docker compose config --quiet
-```
-
-Соберите и запустите приложение:
+### 3. Запуск
 
 ```bash
 docker compose up --build
 ```
 
-При первом запуске Docker автоматически:
+Миграции базы данных применяются автоматически.
 
-- Загружает необходимые базовые образы.
-- Устанавливает зависимости frontend и backend.
-- Собирает Docker-образы приложения.
-- Создаёт внутреннюю сеть контейнеров.
-- Создаёт постоянное хранилище SQLite.
-- Выполняет миграции базы данных.
-- Запускает Express и Vite.
+- Frontend: [http://localhost:5173](http://localhost:5173)
+- Backend: [http://localhost:3000](http://localhost:3000)
 
-После запуска:
-
-| Сервис   | Адрес                                      |
-| -------- | ------------------------------------------ |
-| Frontend | [http://localhost:5173](http://localhost:5173) |
-| Backend  | [http://localhost:3000](http://localhost:3000) |
-
-Для остановки приложения нажмите `Ctrl+C`.
-
-Для запуска в фоновом режиме:
-
-```bash
-docker compose up -d
-```
-
-### 6. Архитектура Docker
-
-```mermaid
-flowchart TD
-    Browser["Browser"]
-
-    subgraph Docker["Docker Compose"]
-        Frontend["Frontend — React + Vite"]
-        Backend["Backend — Express + Prisma"]
-        Database[("SQLite — Docker Volume")]
-
-        Frontend -->|"/api → backend:3000"| Backend
-        Backend --> Database
-    end
-
-    Browser -->|"localhost:5173"| Frontend
-```
-
-Frontend и backend работают в отдельных контейнерах и взаимодействуют через внутреннюю сеть Docker Compose.
-
-### 7. Команды Docker
-
-| Команда                              | Назначение                         |
-| ------------------------------------ | ---------------------------------- |
-| `docker compose build`               | Сборка образов                     |
-| `docker compose up`                  | Запуск приложения                  |
-| `docker compose up -d`               | Запуск в фоновом режиме            |
-| `docker compose up --build`           | Пересборка и запуск                |
-| `docker compose down`                | Остановка и удаление контейнеров   |
-| `docker compose ps`                  | Статус контейнеров                 |
-| `docker compose logs -f`             | Просмотр логов                     |
-| `docker compose logs -f backend`     | Просмотр логов backend             |
-| `docker compose logs -f frontend`    | Просмотр логов frontend            |
-| `docker compose restart`             | Перезапуск контейнеров             |
-| `docker compose restart backend`     | Перезапуск backend                 |
-| `docker compose exec backend sh`     | Терминал внутри backend            |
-| `docker compose exec frontend sh`    | Терминал внутри frontend           |
-| `docker compose images`              | Список образов проекта             |
-| `docker compose build --no-cache`    | Полная пересборка образов          |
-| `docker stats`                       | Мониторинг ресурсов контейнеров    |
-
-### 8. Разработка с использованием Docker
-
-Для разработки используйте любой удобный редактор кода, например VS Code.
-
-Исходный код frontend и backend подключён к контейнерам через bind mounts. Изменения в директориях `src` автоматически применяются без пересборки образов.
-
-Поддерживается:
-
-- Hot Module Replacement (HMR) для frontend.
-- Автоматический перезапуск backend при изменении исходного кода.
-- Просмотр логов обоих сервисов.
-- Независимая локальная база данных.
-- Изоляция зависимостей.
-
-При изменении зависимостей, миграций, Dockerfile или конфигурации приложения необходимо пересобрать образы:
-
-```bash
-docker compose up --build
-```
-
-Для удобной работы с Docker в VS Code рекомендуется установить расширение [Container Tools](https://marketplace.visualstudio.com/items?itemName=ms-azuretools.vscode-containers).
-
-### 9. Хранение данных
-
-База данных SQLite хранится в именованном Docker volume и сохраняется после остановки или удаления контейнеров.
+Остановка приложения:
 
 ```bash
 docker compose down
 ```
 
-Данные пользователей при этом сохраняются.
+SQLite хранится в именованном томе Docker. Обычная остановка контейнеров не удаляет данные; команда `docker compose down -v` удаляет том вместе с базой.
 
-> [!CAUTION]
-> Команда `docker compose down -v` удаляет также Docker volumes, включая базу данных. Используйте её только при необходимости полного сброса данных.
+## Запуск без Docker
 
-При запуске через Docker используется отдельная база данных. Существующая локальная база `backend/contacts.db` автоматически не импортируется.
+Необходимы Node.js 24.11+ (ветка 24.x), npm и Git.
 
-Каждый разработчик имеет собственную локальную базу данных.
-
-### 10. Обновление проекта
-
-После получения изменений из репозитория выполните:
-
-```bash
-git pull
-docker compose up --build
-```
-
-### 11. Решение распространённых проблем
-
-#### Permission denied
-
-Если Docker сообщает об отсутствии прав доступа к `/var/run/docker.sock`, выполните:
-
-```bash
-sudo usermod -aG docker "$USER"
-newgrp docker
-docker info
-```
-
-Для постоянного применения прав выйдите из пользовательского сеанса и войдите обратно.
-
-#### Cannot connect to the Docker daemon
-
-Проверьте состояние Docker:
-
-```bash
-systemctl status docker
-```
-
-При необходимости запустите Docker:
-
-```bash
-sudo systemctl start docker
-```
-
-#### Port is already allocated
-
-Убедитесь, что порты `3000` и `5173` не используются другими приложениями, включая ContactGraph, запущенный через npm.
-
-#### JWT_SECRET отсутствует или слишком короткий
-
-Проверьте наличие файла `backend/.env` и корректность значения `JWT_SECRET`.
-
-#### Ошибка сборки образов
-
-Попробуйте выполнить повторную сборку без использования кэша:
-
-```bash
-docker compose build --no-cache
-docker compose up
-```
-
-#### Backend не запускается
-
-Проверьте логи backend:
-
-```bash
-docker compose logs backend
-```
-
-#### Frontend не запускается
-
-Проверьте логи frontend:
-
-```bash
-docker compose logs frontend
-```
-
----
-
-## Установка и запуск без Docker
-
-## Установка и запуск
-
-### Клонирование репозитория
-
-```bash
-git clone https://github.com/gl0s3/ContactGraph.git
-cd ContactGraph
-```
-
-### Настройка окружения
-
-Создайте файл конфигурации:
-
-```bash
-cp backend/.env.example backend/.env
-```
-
-Сгенерируйте секрет для JWT:
-
-```bash
-openssl rand -hex 32
-```
-
-Добавьте полученное значение в `backend/.env`:
-
-```dotenv
-JWT_SECRET=your_generated_secret
-```
-
-### Запуск через Docker
-
-Необходимы Docker и Docker Compose.
-
-```bash
-docker compose up --build
-```
-
-После запуска приложение доступно по адресу:
-
-- Frontend: http://localhost:5173
-- Backend: http://localhost:3000
-
-Остановка контейнеров:
-
-```bash
-docker compose down
-```
-
-База данных хранится в отдельном Docker volume и сохраняется после остановки контейнеров.
-
-### Запуск без Docker
-
-Необходимы Node.js 24.11+ и npm.
-
-Установите зависимости:
+После клонирования репозитория выполните:
 
 ```bash
 npm ci
 npm run setup
+cp backend/.env.example backend/.env
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Примените миграции:
+Запишите полученный секрет в `JWT_SECRET` файла `backend/.env`, затем запустите:
 
 ```bash
 npm run db:migrate
-```
-
-Запустите приложение:
-
-```bash
 npm run dev
 ```
 
+Frontend и backend запускаются одновременно. Для остановки нажмите Ctrl+C.
+
+## Импорт и экспорт контактов
+
+В настройках приложения доступен перенос контактов через JSON. Можно импортировать ранее экспортированный файл либо подготовить собственный массив:
+
+```json
+{
+  "version": 1,
+  "contacts": [
+    {
+      "name": "Александр",
+      "lastName": "Иванов",
+      "categories": [{ "name": "Учёба", "color": "#7950f2" }]
+    },
+    {
+      "name": "Мария",
+      "lastName": "Петрова",
+      "categories": [{ "name": "Работа", "color": "#339af0" }]
+    }
+  ]
+}
+```
+
+Этот пример содержит вымышленные контакты. Импорт переносит данные контактов, категории, способы связи и важные даты; отношения между контактами необходимо создавать отдельно. Для резервного копирования всей книги вместе со связями используйте копию базы SQLite.
+
 ## Production
 
-Для production используется Docker Compose и Caddy. Caddy обслуживает статическую сборку frontend, проксирует запросы к backend и обеспечивает HTTPS.
+Для развёртывания на сервере используется Docker Compose и Caddy.
 
-Запуск:
+Подготовьте `backend/.env` с отдельным JWT-секретом, настройте DNS домена и доступ к портам 80 и 443.
 
 ```bash
-DOMAIN=contact-graph.duckdns.org \
-docker compose -f compose.production.yaml up -d --build
+DOMAIN=contact-graph.duckdns.org docker compose -f compose.production.yaml up -d --build
+```
+
+Обновление приложения:
+
+```bash
+git pull --ff-only
+DOMAIN=contact-graph.duckdns.org docker compose -f compose.production.yaml up -d --build
 ```
 
 Просмотр логов:
 
 ```bash
-docker compose -f compose.production.yaml logs -f
+DOMAIN=contact-graph.duckdns.org docker compose -f compose.production.yaml logs -f
 ```
 
-Остановка:
-
-```bash
-docker compose -f compose.production.yaml down
-```
+Production использует отдельный том SQLite. Перед обновлением создайте резервную копию базы данных, поскольку миграции применяются автоматически.
 
 ## Команды разработки
 
-Все команды выполняются из корневой директории проекта.
+Все команды выполняются из корня репозитория.
 
 | Команда | Назначение |
-|---|---|
-| `npm run setup` | Установка зависимостей |
-| `npm run dev` | Запуск frontend и backend |
+| --- | --- |
+| `npm run setup` | Установка зависимостей frontend и backend |
+| `npm run dev` | Запуск всего приложения |
 | `npm run dev:front` | Запуск frontend |
 | `npm run dev:back` | Запуск backend |
 | `npm run db:migrate` | Применение миграций |
-| `npm run build` | Сборка frontend |
-| `npm run lint` | Проверка ESLint |
+| `npm run build` | Проверка типов и сборка frontend |
+| `npm run lint` | Проверка кода ESLint |
 | `npm run format` | Форматирование кода |
 | `npm run format:check` | Проверка форматирования |
 | `npm --prefix backend test` | Запуск тестов API |
 
 ## REST API
 
-Прямые запросы к Express используют пути из таблицы. Браузер добавляет префикс `/api`. При прямом вызове API для всех маршрутов, кроме регистрации и входа, передавайте `Authorization: Bearer <token>`.
+Прямые запросы к Express используют указанные пути. При работе через frontend и Caddy добавляется префикс `/api`.
 
-| Метод       | Endpoint              | Назначение                            |
-| ----------- | --------------------- | ------------------------------------- |
-| POST        | `/auth/register`      | Регистрация с именем, email и паролем |
-| POST        | `/auth/login`         | Вход по email и паролю                |
-| POST        | `/auth/logout`        | Завершение текущей сессии             |
-| GET         | `/auth/me`            | Проверка токена и получение профиля   |
-| DELETE      | `/auth/me`            | Удаление своего аккаунта и его данных |
-| GET, POST   | `/contacts`           | Список и создание контактов           |
-| PUT, DELETE | `/contacts/:id`       | Редактирование и удаление контакта    |
-| GET, POST   | `/category-types`     | Список и создание категорий           |
-| PUT, DELETE | `/category-types/:id` | Редактирование и удаление категории   |
+| Метод | Endpoint | Назначение |
+| --- | --- | --- |
+| POST | `/auth/register` | Регистрация |
+| POST | `/auth/login` | Вход |
+| POST | `/auth/logout` | Завершение сессии |
+| GET, DELETE | `/auth/me` | Получение профиля, удаление аккаунта |
+| GET, POST | `/contacts` | Получение списка, создание контакта |
+| PUT, DELETE | `/contacts/:id` | Изменение, удаление контакта |
+| GET, POST | `/relations` | Получение списка, создание связи |
+| PUT, DELETE | `/relations/:id1/:id2/:typeId` | Изменение, удаление связи |
+| GET, POST | `/category-types` | Список, создание категории |
+| PUT, DELETE | `/category-types/:id` | Изменение, удаление категории |
+| GET, POST | `/relation-types` | Список, создание типа связи |
+| PUT, DELETE | `/relation-types/:id` | Изменение, удаление типа связи |
+| GET, POST | `/contact-method-types` | Список, создание типа способа связи |
+| PUT, DELETE | `/contact-method-types/:id` | Изменение, удаление типа способа связи |
+| GET, POST | `/important-date-types` | Список, создание типа важной даты |
+| PUT, DELETE | `/important-date-types/:id` | Изменение, удаление типа важной даты |
 
-## Разработка
-
-При входе и регистрации фронтенд передаёт `X-Session-Mode: cookie`. Сервер выдаёт JWT на час в cookie с атрибутами `HttpOnly`, `SameSite=Strict`, `Path=/api` и в production также `Secure`. Вкладка хранит в `sessionStorage` только идентификатор сессии и время окончания. Для доступа нужны и cookie, и заголовок `X-Session-Id`. Успешный `POST /auth/logout` отзывает сессию. При потере связи выход очищает данные вкладки, а серверная сессия может действовать до истечения срока.
-
-## Защита и запуск с HTTPS
-
-Один процесс Express хранит активные сессии и счётчики запросов в памяти. При перезапуске потребуется повторный вход. Для нескольких экземпляров backend потребуется общее хранилище. На один IP действует общий лимит 300 запросов в минуту. Для входа и регистрации вместе действует дополнительный лимит 15 запросов за 5 минут. Ответ 429 содержит `Retry-After` в секундах. При локальной разработке через Vite запросы могут учитываться под общим адресом прокси.
-
-Максимальный размер JSON составляет 64 КиБ. У контакта допускается до 100 категорий, 50 способов связи и 50 дат. Для имени при регистрации, каждого поля ФИО, названий справочников и значений способов связи контакта действует лимит в 40 символов. Для адреса лимит составляет 512 символов, для заметок контакта — 4000.
-
-Запустите `npm --prefix backend test` для проверок API с отдельной временной базой SQLite.
-
-Для публикации подготовьте `backend/.env` с отдельным случайным `JWT_SECRET`, направьте доменное имя на сервер и откройте порты 80 и 443. Подставьте своё имя вместо `contacts.example.org`.
-
-```bash
-DOMAIN=contacts.example.org docker compose -f compose.production.yaml up -d --build
-```
-
-Caddy обслуживает статическую сборку и проксирует `/api` в Express. Только Caddy публикует порты. В этой конфигурации Express доверяет одному прокси (`TRUST_PROXY=1`). Включайте эту настройку только за изолированным прокси. Production использует отдельный том с базой данных. Перед обновлением сделайте резервную копию существующего тома, поскольку при старте автоматически применяются миграции.
-
-Изменения разрабатываются в отдельных ветках и добавляются в основную ветку через Pull Request.
-
-Для поддержания единого стиля кода используются ESLint и Prettier.
+Кроме регистрации и входа, маршруты требуют авторизации. При прямых запросах к API передавайте `Authorization: Bearer <token>`. Браузер использует JWT в HttpOnly-cookie и заголовок `X-Session-Id`.
