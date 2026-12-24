@@ -1,4 +1,6 @@
-import { Alert, Button, FileButton, Group, Progress, Stack, Text } from "@mantine/core";
+import { ConflictDialog } from "./ConflictDialog";
+import type { Ask, Choice, Conflict } from "./importConflicts";
+import { CopyButton, Alert, Button, FileButton, Group, Progress, Stack, Text } from "@mantine/core";
 import { DownloadSimpleIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import {
@@ -7,6 +9,60 @@ import {
   parseContacts,
   type ImportResult,
 } from "./contactTransfer";
+import styles from "./ContactTransfer.module.css";
+
+const example = JSON.stringify(
+  [{ name: "Анна", lastName: "Орлова", email: "anna@example.com" }],
+  null,
+  2,
+);
+
+const lines = example.split("\n");
+
+function JsonExample() {
+  return (
+    <details className={styles.example}>
+      <summary>Формат JSON для импорта</summary>
+      <Text size="sm" my="xs">
+        Сохраните массив контактов в файле .json. Для каждого контакта обязательно только поле{" "}
+        <code>name</code>. Также можно загрузить файл экспорта ContactGraph версии 1.
+      </Text>
+      <div className={styles.file}>
+        <Group justify="space-between" px="xs" py={4}>
+          <Text size="xs">contacts.json</Text>
+          <CopyButton value={example}>
+            {({ copied, copy }) => (
+              <Button size="compact-xs" variant="subtle" color="gray" onClick={copy}>
+                {copied ? "Скопировано" : "Копировать"}
+              </Button>
+            )}
+          </CopyButton>
+        </Group>
+        <pre>
+          <code>
+            {lines.map((line, index) => {
+              const field = line.match(/^( +"\w+"): (".*")(,?)$/);
+              return (
+                <span className={styles.line} key={index}>
+                  {field ? (
+                    <>
+                      <span className={styles.key}>{field[1]}</span>:{" "}
+                      <span className={styles.value}>{field[2]}</span>
+                      {field[3]}
+                    </>
+                  ) : (
+                    line
+                  )}
+                  {index < lines.length - 1 && "\n"}
+                </span>
+              );
+            })}
+          </code>
+        </pre>
+      </div>
+    </details>
+  );
+}
 
 export function ContactTransfer({
   onChanged,
@@ -20,6 +76,23 @@ export function ContactTransfer({
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState("");
+  const promptId = useRef(0);
+  const [pending, setPending] = useState<{
+    id: number;
+    conflict: Conflict;
+    finish: (choice: Choice) => void;
+  } | null>(null);
+  const ask: Ask = (conflict) =>
+    new Promise((resolve) => {
+      setPending({
+        id: ++promptId.current,
+        conflict,
+        finish: (choice) => {
+          setPending(null);
+          resolve(choice);
+        },
+      });
+    });
   const resetFile = useRef<() => void>(null);
 
   async function upload(file: File | null) {
@@ -32,7 +105,11 @@ export function ContactTransfer({
       const contacts = parseContacts(await file.text());
       setProgress({ done: 0, total: contacts.length });
       setResult(
-        await importContacts(contacts, (done) => setProgress({ done, total: contacts.length })),
+        await importContacts(
+          contacts,
+          (done) => setProgress({ done, total: contacts.length }),
+          ask,
+        ),
       );
     } catch (failure) {
       setError(
@@ -70,6 +147,8 @@ export function ContactTransfer({
         Выгрузите контакты в JSON или добавьте их из файла. Совпадающие записи пропускаются,
         существующие контакты сохраняются.
       </Text>
+      {pending && <ConflictDialog key={pending.id} {...pending} />}
+      <JsonExample />
       <Group grow>
         <FileButton
           resetRef={resetFile}
