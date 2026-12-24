@@ -38,7 +38,7 @@ interface Props {
   relationsVersion: number;
 }
 
-const minHeight = 300;
+const minHeight = 240;
 const maxHeight = 1000;
 
 function clampHeight(value: number) {
@@ -64,18 +64,15 @@ export function ContactGraph({
   const [showCategories, setShowCategories] = useState(false);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
-  const [width, setWidth] = useState(800);
-  const containerRef = useRef<HTMLDivElement>(null);
-
   const [height, setHeight] = useSessionStorage({
     key: `contactgraph.height.${selfId}`,
-    defaultValue: clampHeight(width * 0.5),
+    defaultValue: 440,
     getInitialValueInEffect: false,
-    deserialize: (raw) =>
-      Number.isFinite(Number(raw)) ? clampHeight(Number(raw)) : clampHeight(width * 0.5),
+    deserialize: (raw) => Number.isFinite(Number(raw)) ? clampHeight(Number(raw)) : 440,
   });
-
   const dragStart = useRef<{ y: number; height: number } | null>(null);
+  const [width, setWidth] = useState(600);
+  const containerRef = useRef<HTMLDivElement>(null);
   const dark = useComputedColorScheme("light") === "dark";
   const graph = useRef<ForceGraphMethods<Vertex, Edge> | undefined>(undefined);
   const [focus, setFocus] = useState<Vertex["id"] | null>(null);
@@ -90,15 +87,10 @@ export function ContactGraph({
     const bounds = api?.getGraphBbox(personId == null ? undefined : (node) => node.id === personId);
     if (!api || !bounds) return;
     const { x, y } = bounds;
-    const spanX = Math.max(1, x[1] - x[0]);
-    const spanY = Math.max(1, y[1] - y[0]);
-    const fitX = (width - 140) / spanX;
-    const fitY = (height - 100) / spanY;
-    const scale = Math.max(0.75, Math.min(2.4, Math.min(fitX, fitY)));
+    const scale = Math.min(2.4, (width - 140) / (x[1] - x[0]), (height - 100) / (y[1] - y[0]));
     api.centerAt((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, 300);
-    api.zoom(scale, 300);
+    api.zoom(Math.max(0.1, scale), 300);
   }
-
   function selectPerson(value: string | null) {
     const id = value === null ? null : Number(value);
     setSelectedId(id);
@@ -109,7 +101,7 @@ export function ContactGraph({
 
   function zoom(factor: number) {
     const api = graph.current;
-    if (api) api.zoom(Math.max(0.75, Math.min(10, api.zoom() * factor)), 180);
+    if (api) api.zoom(Math.max(0.1, Math.min(10, api.zoom() * factor)), 180);
   }
 
   useEffect(() => {
@@ -130,12 +122,8 @@ export function ContactGraph({
   }, [contacts, relationsVersion, revision]);
 
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setWidth(entry.contentRect.width);
-    });
-    observer.observe(el);
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    if (containerRef.current) observer.observe(containerRef.current);
     return () => observer.disconnect();
   }, []);
 
@@ -143,39 +131,28 @@ export function ContactGraph({
     () =>
       new Map([
         [selfId, "Я"] as const,
-        ...contacts.map((c) => [c.id, contactName(c)] as const),
+        ...contacts.map(
+          (c) => [c.id, contactName(c)] as const,
+        ),
       ]),
     [contacts, selfId],
   );
-
   const visible = useMemo(
     () => relations.filter((r) => people.has(r.id1) && people.has(r.id2)),
     [people, relations],
   );
 
   const graphData = useMemo(
-    () =>
-      buildGraph(
-        contacts,
-        people,
-        selfId,
-        showCategories ? categories : null,
-        dark,
-        visible,
-        { width, height },
-      ),
-    [contacts, people, selfId, showCategories, categories, dark, visible, width, height],
+    () => buildGraph(contacts, people, selfId, showCategories ? categories : null, dark, visible),
+    [contacts, people, selfId, showCategories, categories, dark, visible],
   );
 
   useEffect(() => {
     const api = graph.current;
-    if (!api) return;
-    // Отключаем физику, чтобы координаты из buildGraph не сжимались в клубок.
-    api.d3Force("link", null);
-    api.d3Force("charge", null);
-    api.d3Force("center", null);
-    // Небольшая перерисовка после обновления данных.
-    api.d3ReheatSimulation();
+    api?.d3Force("link")?.distance(125);
+    api?.d3Force("charge")?.strength(-280);
+    needsFit.current = true;
+    api?.d3ReheatSimulation();
   }, [graphData]);
 
   const paint = useMemo(
@@ -198,7 +175,6 @@ export function ContactGraph({
           </Button>
         </Group>
       </Group>
-
       <Group justify="space-between" mb="md">
         <Select
           aria-label="Поиск человека на графе"
@@ -237,13 +213,11 @@ export function ContactGraph({
           value={selected ? String(selected.id) : null}
           onChange={selectPerson}
         />
-
         <Switch
           label="Показать связи с категориями"
           checked={showCategories}
           onChange={(event) => setShowCategories(event.currentTarget.checked)}
         />
-
         <ActionIcon.Group>
           <Tooltip label="Уменьшить">
             <ActionIcon
@@ -256,12 +230,7 @@ export function ContactGraph({
             </ActionIcon>
           </Tooltip>
           <Tooltip label="Показать весь граф">
-            <ActionIcon
-              variant="default"
-              size="lg"
-              aria-label="Показать весь граф"
-              onClick={() => selectPerson(null)}
-            >
+            <ActionIcon variant="default" size="lg" aria-label="Показать весь граф" onClick={() => selectPerson(null)}>
               <CornersOutIcon size={18} />
             </ActionIcon>
           </Tooltip>
@@ -277,7 +246,6 @@ export function ContactGraph({
           </Tooltip>
         </ActionIcon.Group>
       </Group>
-
       {error && (
         <Alert color="red" role="alert">
           {error}{" "}
@@ -286,7 +254,6 @@ export function ContactGraph({
           </Button>
         </Alert>
       )}
-
       <Box
         data-cg-graph=""
         ref={containerRef}
@@ -303,11 +270,10 @@ export function ContactGraph({
         <ForceGraph2D<Vertex, Edge>
           ref={graph}
           {...paint}
-          minZoom={0.75}
+          minZoom={0.1}
           maxZoom={10}
-          cooldownTicks={0}
-          warmupTicks={0}
-          enableNodeDrag={true}
+          cooldownTicks={75}
+          warmupTicks={30}
           onEngineStop={() => {
             if (needsFit.current) {
               needsFit.current = false;
@@ -330,7 +296,6 @@ export function ContactGraph({
           linkLineDash={(l) => (l.category ? [3, 2] : [])}
         />
       </Box>
-
       <div
         className="graph-resize"
         role="separator"

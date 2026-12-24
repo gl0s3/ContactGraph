@@ -6,7 +6,7 @@ import {
   importContacts,
   parseContacts,
   type ImportResult,
-} from "./contactTransferApi";
+} from "./contactTransfer";
 
 export function ContactTransfer({
   onChanged,

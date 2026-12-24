@@ -1,17 +1,12 @@
 import type { CategoryType } from "@/entities/category";
 import { methodLabel, type Contact } from "@/entities/contact";
 import type { Relation } from "@/entities/relation";
-
 export interface Vertex {
   id: number | string;
   label: string;
   colors: string[];
   detail?: string;
   initials?: string;
-  x?: number;
-  y?: number;
-  fx?: number;
-  fy?: number;
 }
 
 export interface Edge {
@@ -32,11 +27,6 @@ function averageColor(colors: string[]) {
   return "#" + channels.join("");
 }
 
-export interface Layout {
-  width: number;
-  height: number;
-}
-
 export function buildGraph(
   contacts: Contact[],
   people: Map<number, string>,
@@ -44,85 +34,12 @@ export function buildGraph(
   categories: CategoryType[] | null,
   dark: boolean,
   visible: Relation[],
-  layout: Layout = { width: 1100, height: 550 },
 ) {
-  const nodes: Vertex[] = [];
+  const nodes: Vertex[] = [{ id: selfId, label: "Я", colors: ["#7950f2"] }];
   const edges: (Omit<Edge, "color"> & { source: Vertex["id"]; target: Vertex["id"] })[] = [];
   const categoryNodes = new Map(categories?.map((cat) => [cat.id, cat]));
   const fallback = dark ? "#b3b5c5" : "#747889";
-
-  const cx = layout.width / 2;
-  const cy = layout.height / 2;
-
-  // Контакты без категорий — по широкому эллипсу вокруг «Я»
-  const rx = Math.max(260, layout.width * 0.38);
-  const ry = Math.max(150, layout.height * 0.32);
-
-  // 1. Категории (только если переключатель включён)
-  if (categories) {
-    const catList = [...categoryNodes.values()];
-    catList.forEach((cat, i) => {
-      const angle = (i / Math.max(1, catList.length)) * Math.PI * 2 - Math.PI / 2;
-      const x = cx + Math.cos(angle) * rx;
-      const y = cy + Math.sin(angle) * ry;
-      nodes.push({
-        id: "category-" + cat.id,
-        label: cat.name,
-        colors: [cat.color],
-        x,
-        y,
-        fx: x,
-        fy: y,
-      });
-    });
-  }
-
-  // 2. «Я» в центре
-  nodes.push({
-    id: selfId,
-    label: "Я",
-    colors: ["#7950f2"],
-    x: cx,
-    y: cy,
-    fx: cx,
-    fy: cy,
-  });
-
-  // 3. Контакты
-  const perCategory = new Map<string, number>();
-  contacts.forEach((contact, index) => {
-    const anchorId = categories && contact.categories[0]
-      ? "category-" + contact.categories[0].id
-      : "__center__";
-    const anchor = anchorId !== "__center__"
-      ? nodes.find((n) => n.id === anchorId)
-      : null;
-
-    const idx = perCategory.get(anchorId) ?? 0;
-    perCategory.set(anchorId, idx + 1);
-
-    let x: number;
-    let y: number;
-
-    if (anchor && anchor.x != null && anchor.y != null) {
-      // вокруг своей категории
-      const orbit = 95 + idx * 22;
-      const angle = (idx * 2 * Math.PI) / 6;
-      x = anchor.x + Math.cos(angle) * orbit;
-      y = anchor.y + Math.sin(angle) * orbit;
-    } else {
-      // вокруг «Я» (когда категории выключены или у контакта их нет)
-      const count = Math.max(contacts.length, 1);
-      const angle = (index / count) * Math.PI * 2 - Math.PI / 2;
-      const orbit = Math.max(140, Math.min(rx, ry) * 0.9) + (idx % 2) * 30;
-      x = cx + Math.cos(angle) * orbit;
-      y = cy + Math.sin(angle) * orbit * 0.85;
-    }
-
-    const pad = 70;
-    x = Math.min(layout.width - pad, Math.max(pad, x));
-    y = Math.min(layout.height - pad, Math.max(pad, y));
-
+  for (const contact of contacts) {
     nodes.push({
       id: contact.id,
       label: people.get(contact.id)!,
@@ -138,48 +55,29 @@ export function buildGraph(
         .filter(Boolean)
         .join(" · "),
       colors: contact.categories.length ? contact.categories.map((cat) => cat.color) : [fallback],
-      x,
-      y,
     });
-
-    // Связь «Я» → контакт (всегда, цветная — цветом контакта)
-    edges.push({
-      source: selfId,
-      target: contact.id,
-      label: "",
-      category: false,
-      curve: 0,
-    });
-
-    // Связи с категориями (только если категории включены)
-    if (categories) {
-      for (const cat of contact.categories) {
-        categoryNodes.set(cat.id, cat);
-        edges.push({
-          source: contact.id,
-          target: "category-" + cat.id,
-          label: cat.name,
-          category: true,
-          curve: 0,
-        });
-      }
-    }
-  });
-
-  // Связи «Я» → категории (только если категории включены)
-  if (categories) {
-    for (const cat of categoryNodes.values()) {
-      edges.push({
-        source: selfId,
-        target: "category-" + cat.id,
-        label: cat.name,
-        category: true,
-        curve: 0,
-      });
+    if (!categories) continue;
+    for (const cat of contact.categories) {
+      categoryNodes.set(cat.id, cat);
+      addCategoryLink(contact.id, cat);
     }
   }
 
-  // Ручные связи между контактами (всегда)
+  function addCategoryLink(personId: number, cat: CategoryType) {
+    edges.push({
+      source: personId,
+      target: "category-" + cat.id,
+      label: cat.name,
+      category: true,
+      curve: 0,
+    });
+  }
+
+  for (const cat of categoryNodes.values()) {
+    nodes.push({ id: "category-" + cat.id, label: cat.name, colors: [cat.color] });
+    addCategoryLink(selfId, cat);
+  }
+
   const parallel = new Map<string, number>();
   for (const r of visible) {
     const pair = `${r.id1}/${r.id2}`;
@@ -194,7 +92,7 @@ export function buildGraph(
       curve: bend,
     });
   }
-
+  // force-graph replaces source and target IDs with nodes during layout.
   const neighbors = new Map(nodes.map((node) => [node.id, new Set<Vertex["id"]>()]));
   const colors = new Map(nodes.map((node) => [node.id, node.colors]));
   const links = edges.map((link) => {
@@ -204,6 +102,5 @@ export function buildGraph(
     neighbors.get(target)?.add(source);
     return { ...link, color };
   });
-
   return { nodes, links, neighbors };
 }
