@@ -20,7 +20,6 @@
     <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white">
   </p>
   <p>
-    <img alt="Contributors" src="https://img.shields.io/github/contributors/gl0s3/ContactGraph?style=flat-square">
     <img alt="Last commit" src="https://img.shields.io/github/last-commit/gl0s3/ContactGraph?style=flat-square">
   </p>
 </div>
